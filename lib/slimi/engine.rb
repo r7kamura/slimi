@@ -16,6 +16,7 @@ module Slimi
     )
 
     use Parser
+    use Filters::Comment
     use Filters::Embedded
     use Filters::Interpolation
     use Filters::Unposition

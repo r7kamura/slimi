@@ -381,7 +381,10 @@ module Slimi
 
     # @return [Boolean]
     def parse_slim_comment_block
-      if @scanner.skip(%r{/[^\r\n]*})
+      if @scanner.skip(%r{/})
+        begin_ = @scanner.charpos
+        text = @scanner.scan(/[^\r\n]*/)
+        @stacks.last << [:slimi, :comment, begin_, @scanner.charpos, text]
         while !@scanner.eos? && (@scanner.match?(/[ \t]*(?=\R|$)/) || peek_indent > @indents.last)
           @scanner.skip(/[^\r\n]*/)
           parse_line_ending

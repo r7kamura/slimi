@@ -200,7 +200,7 @@ RSpec.describe Slimi::Parser do
 
       it 'returns expected s-expression' do
         is_expected.to eq(
-          [:multi, [:newline], [:newline], [:newline], [:newline]]
+          [:multi, [:slimi, :comment, 1, 3, ' a'], [:newline], [:slimi, :comment, 5, 7, ' b'], [:newline], [:newline], [:newline]]
         )
       end
     end
@@ -216,7 +216,7 @@ RSpec.describe Slimi::Parser do
 
       it 'returns expected s-expression' do
         is_expected.to eq(
-          [:multi, [:newline], [:newline], [:html, :tag, 'p', %i[html attrs], [:multi, [:newline]]]]
+          [:multi, [:slimi, :comment, 1, 6, '[a] b'], [:newline], [:newline], [:html, :tag, 'p', %i[html attrs], [:multi, [:newline]]]]
         )
       end
     end
