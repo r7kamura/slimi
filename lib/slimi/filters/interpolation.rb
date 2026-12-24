@@ -13,8 +13,8 @@ module Slimi
         scanner = ::StringScanner.new(string)
         until scanner.eos?
           charpos = scanner.charpos
-          if (value = scanner.scan("\\\#{"))
-            block << [:static, value]
+          if scanner.skip("\\\#{")
+            block << [:static, '#{']
           elsif scanner.scan(/#\{((?>[^{}]|(\{(?>[^{}]|\g<1>)*\}))*)\}/)
             code = scanner[1]
             begin2 = begin_ + charpos + 2
@@ -26,7 +26,7 @@ module Slimi
               escape = true
             end
             block << [:slimi, :position, begin2, begin2 + code.length, [:slimi, :output, escape, code, [:multi]]]
-          elsif (value = scanner.scan(/([#\\]?[^#\\]*([#\\][^\\\#{][^#\\]*)*)/)) # rubocop:disable Lint/DuplicateBranch
+          elsif (value = scanner.scan(/([#\\]?[^#\\]*([#\\][^\\\#{][^#\\]*)*)/))
             block << [:static, value]
           end
         end

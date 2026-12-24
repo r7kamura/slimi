@@ -311,6 +311,16 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'escaped interpolation',
+      <<~'SLIM',
+        p a \#{b} #{1}
+        p title="\#{c}"
+      SLIM
+      <<~'HTML'
+        <p>a #{b} 1</p><p title="#{c}"></p>
+      HTML
+    ],
+    [
       'end-less if',
       <<~SLIM,
         - if true
