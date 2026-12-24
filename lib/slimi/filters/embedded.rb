@@ -204,7 +204,7 @@ module Slimi
         def on_slimi_embedded(engine, body, attrs)
           unless options[:attributes].empty?
             options[:attributes].map do |k, v|
-              attrs << [:html, :attr, k, [:static, v]]
+              attrs << [:html, :attr, k, [:static, v]] unless attrs.any? { |attr| attr[2] == k.to_s }
             end
           end
 

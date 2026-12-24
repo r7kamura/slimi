@@ -99,6 +99,36 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'one-line ruby',
+      <<~SLIM,
+        ruby: a = { b: 1 }
+        = a[:b]
+      SLIM
+      <<~HTML
+        1
+      HTML
+    ],
+    [
+      'javascript with attributes',
+      <<~SLIM,
+        javascript type="module" id=(1 + 1):
+          a
+      SLIM
+      <<~HTML
+        <script id="2" type="module">a</script>
+      HTML
+    ],
+    [
+      'css with type attribute',
+      <<~SLIM,
+        css type="a":
+          b
+      SLIM
+      <<~HTML
+        <style type="a">b</style>
+      HTML
+    ],
+    [
       'tag with indented content',
       <<~SLIM,
         p
