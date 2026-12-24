@@ -113,11 +113,31 @@ module Slimi
     #     ruby:
     #       a = b + c
     def parse_embedded_template
-      return unless @scanner.skip(@embedded_template_regexp)
+      return unless @scanner.match?(@embedded_template_regexp)
 
       embedded_template_engine_name = @scanner[1]
-      attributes = parse_attributes
+      end_ = @scanner.pos + @scanner.matched_size
+      attributes = parse_embedded_template_attributes(@scanner[2])
+      @scanner.pos = end_
       @stacks.last << [:slimi, :embedded, embedded_template_engine_name, parse_text_block, attributes]
+    end
+
+    # Parse attributes between engine name and colon.
+    #   e.g. javascript type="module":
+    #                   ^^^^^^^^^^^^^
+    #                                `- attributes part
+    # @param [String, nil] source
+    # @return [Array] S-expression of attributes.
+    def parse_embedded_template_attributes(source)
+      return %i[html attrs] unless source
+
+      scanner = @scanner
+      begin_ = scanner.pos + scanner.matched.byteindex(source, scanner[1].bytesize)
+      @scanner = ::StringScanner.new(scanner.string.byteslice(0, begin_ + source.bytesize))
+      @scanner.pos = begin_
+      parse_attributes
+    ensure
+      @scanner = scanner if scanner
     end
 
     # @return [Boolean]
@@ -714,7 +734,7 @@ module Slimi
 
       # @return [Regexp]
       def embedded_template_regexp
-        /(#{::Regexp.union(EMBEDDED_TEMPLATE_ENGINE_NAMES)})(?:[ \t]*(?:(.*)))?:([ \t]*)/
+        /(#{::Regexp.union(EMBEDDED_TEMPLATE_ENGINE_NAMES)})(?:[ \t]*([^ \t:].*))?[ \t]*:[ \t]*/
       end
 
       # @return [Regexp]
