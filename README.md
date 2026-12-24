@@ -1,78 +1,101 @@
 # Slimi
 
-Yet another implementation for [Slim](https://github.com/slim-template/slim) template language.
+[Slim](https://github.com/slim-template/slim) template parser that keeps the positions of embedded Ruby code.
 
-## Introduction
+It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run RuboCop on Slim templates. It can also render templates in the same way as Slim.
 
-Slimi provides almost the same functionality as Slim, with a few additional useful features,
-such as generating AST with detailed location information about embedded Ruby codes.
+## Installation
 
-Originally, Slimi was developed for [Slimcop](https://github.com/r7kamura/slimcop), a RuboCop runner for Slim template.
-It uses Slimi to apply `rubocop --auto-correct` to embedded Ruby codes in Slim template.
+Install the gem and add to the application's Gemfile by executing:
+
+```
+bundle add slimi
+```
+
+If bundler is not being used to manage dependencies, install the gem by executing:
+
+```
+gem install slimi
+```
 
 ## Usage
 
-### Rails
+### Parser
 
-Add this line to your application's Gemfile.
+`Slimi::Parser` converts a Slim template into a [Temple](https://github.com/judofyr/temple) expression.
 
 ```ruby
-gem 'slimi'
+require 'slimi'
+
+source = "p = user.name\n"
+pp Slimi::Parser.new.call(source)
 ```
 
-This will cause `app/views/**/*.slim` files to be rendered by Slimi.
+```ruby
+[:multi,
+ [:html,
+  :tag,
+  "p",
+  [:html, :attrs],
+  [:slimi,
+   :position,
+   4,
+   13,
+   [:slimi, :output, true, "user.name", [:multi, [:newline]]]]]]
+```
+
+`[:slimi, :position, 4, 13, ...]` means that the Ruby code is at `source[4...13]`.
+
+### Syntax errors
+
+Syntax errors have the line number and the column.
+
+```ruby
+begin
+  Slimi::Parser.new(file: 'example.slim').call(<<~SLIM)
+    div
+        p a
+      p b
+  SLIM
+rescue Slimi::Errors::SlimSyntaxError => e
+  e.line_number # => 3
+  e.column # => 3
+  puts e.message
+end
+```
+
+```
+MalformedIndentationError at example.slim:3:3
+  p b
+  ^
+```
 
 ### CLI
 
-Slimi can be tested from command line by `slimi` executable. This takes Slim code from STDIN and converts it into another form.
+The `slimi` command reads a Slim template from STDIN and converts it.
 
 ```console
-$ slimi --help
-Commands:
-  slimi compile         # Convert Slim into Ruby
-  slimi erb             # Convert Slim into ERB
-  slimi help [COMMAND]  # Describe available commands or one specific command
-  slimi parse           # Convert Slim into Temple expression
-  slimi render          # Convert Slim into HTML
+$ echo 'p = 1 + 1' | slimi render
+<p>2</p>
 ```
 
-## Compatibility
+| Command         | Output            |
+| --------------- | ----------------- |
+| `slimi compile` | Ruby              |
+| `slimi erb`     | ERB               |
+| `slimi parse`   | Temple expression |
+| `slimi render`  | HTML              |
 
-- Line indicators
-    - [x] Vebatim text
-    - [x] Inline HTML
-    - [x] Control
-    - [x] Output
-    - [x] HTML comment
-    - [x] Code comment
-    - [x] IE conditional comment
-- Tags
-    - [x] Doctype declaration
-    - [x] Closed tags
-    - [x] Trailing and leading white space
-    - [x] Inline tags
-    - [x] Text content
-    - [x] Dynamic content
-    - [x] Tag shortcuts
-    - [ ] Dynamic tags
-- Attributes
-    - [x] Attributes wrapper
-    - [x] Quoted attributes
-    - [x] Ruby attributes
-    - [x] Boolean attributes
-    - [x] Attribute merging
-    - [x] Attribute shortcuts
-    - [x] Splat attributes
-- Plugins
-    - [ ] Include partials
-    - [ ] Translator/I18n
-    - [ ] Logic-less mode
-    - [ ] Smart text mode
-- CLI
-    - [x] Convert Slim to Ruby
-    - [x] Convert Slim to HTML
-    - [x] Convert Slim to ERB
-- Slimi-only features
-    - [x] Embedded Ruby code location
-    - [x] Support for annotate_rendered_view_with_filenames
-    - [x] Convert Slim to Temple expression by CLI
+### Rails
+
+Just add `slimi` to your Gemfile, and `app/views/**/*.slim` are rendered by Slimi. `config.action_view.annotate_rendered_view_with_filenames` is also supported.
+
+## Differences from Slim
+
+The following features of Slim are not supported:
+
+- Dynamic tags (e.g. `*{ tag: 'a' }`)
+- Include partials
+- Translator/I18n
+- Logic-less mode
+- Smart text mode
