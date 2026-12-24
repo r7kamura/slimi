@@ -52,6 +52,7 @@ module Slimi
       @indents = []
       @scanner = ::StringScanner.new(source)
       parse_block until @scanner.eos?
+      @stacks.last << [:newline] unless source.end_with?("\n")
       @stacks[0]
     end
 

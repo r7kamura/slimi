@@ -193,6 +193,17 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'Ruby comment on last line without newline',
+      <<~SLIM.chomp,
+        - if true
+          | a
+          - # b
+      SLIM
+      <<~HTML
+        a
+      HTML
+    ],
+    [
       'splat attribute with hash literal',
       <<~SLIM,
         div *{ "id" => "foo", "class" => "bar" }
