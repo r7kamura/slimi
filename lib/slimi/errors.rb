@@ -6,6 +6,12 @@ module Slimi
     end
 
     class SlimSyntaxError < BaseError
+      # @return [Integer]
+      attr_reader :column
+
+      # @return [Integer]
+      attr_reader :line_number
+
       # @param [Integer] column
       # @param [String] file_path
       # @param [String] line

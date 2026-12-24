@@ -641,13 +641,16 @@ RSpec.describe Slimi::Parser do
     context 'with unknown line indicator' do
       let(:source) do
         <<~SLIM
-          $
+          div
+            $
         SLIM
       end
 
       it 'raises expected error' do
         expect { subject }.to raise_error(Slimi::Errors::UnknownLineIndicatorError) { |error|
           expect(error.to_s).to include(file_path)
+          expect(error.line_number).to eq(2)
+          expect(error.column).to eq(3)
         }
       end
     end
