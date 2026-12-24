@@ -5,6 +5,7 @@ module Slimi
     autoload :Amble, 'slimi/filters/amble'
     autoload :Attribute, 'slimi/filters/attribute'
     autoload :Base, 'slimi/filters/base'
+    autoload :Comment, 'slimi/filters/comment'
     autoload :Control, 'slimi/filters/control'
     autoload :DoInserter, 'slimi/filters/do_inserter'
     autoload :Embedded, 'slimi/filters/embedded'
