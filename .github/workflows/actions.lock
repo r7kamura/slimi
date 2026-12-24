@@ -3,13 +3,17 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/bump-request.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'r7kamura/bump-request@v0.7.1'
-        - 'ruby/setup-ruby@v1.336.0'
     '.github/workflows/github-label-sync.yml':
         - 'r7kamura/github-label-sync-action@v0.1.0'
-    '.github/workflows/release.yml': []
+    '.github/workflows/release-request.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'r7kamura/release-request@v1.0.0'
+        - 'ruby/setup-ruby@v1.336.0'
+    '.github/workflows/release.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'r7kamura/version-release@v0.2.0'
+        - 'ruby/setup-ruby@v1.336.0'
+        - 'rubygems/release-gem@v1.5.0'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'ruby/setup-ruby@v1.336.0'
@@ -29,19 +33,6 @@ dependencies:
         commit: 'sha1-3235b876344d2a9aa001b8d1453c930bba69e610'
         owner_id: 44036562
         repo_id: 189476904
-    'actions/setup-node@v7.1.0':
-        ref: 'v7.1.0'
-        commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
-        owner_id: 44036562
-        repo_id: 189476904
-    'r7kamura/bump-request@v0.7.1':
-        ref: 'v0.7.1'
-        commit: 'sha1-b27937188d404bc0c2fd442403e6de1d20f9b349'
-        owner_id: 111689
-        repo_id: 533135195
-        uses:
-            - 'actions/checkout@v7.0.1'
-            - 'actions/setup-node@v7.1.0'
     'r7kamura/github-label-sync-action@v0.1.0':
         ref: 'v0.1.0'
         commit: 'sha1-061649dd3b80eb5bafad0316466f72962e62c300'
@@ -50,8 +41,30 @@ dependencies:
         uses:
             - 'actions/checkout@v3'
             - 'actions/setup-node@v3'
+    'r7kamura/release-request@v1.0.0':
+        ref: 'v1.0.0'
+        commit: 'sha1-749432a22689dc3b4679ccee63177473ccc3c1f1'
+        owner_id: 111689
+        repo_id: 533135195
+    'r7kamura/version-release@v0.2.0':
+        ref: 'v0.2.0'
+        commit: 'sha1-8aa3faafa01a958ff2466d47c10e55a15813da46'
+        owner_id: 111689
+        repo_id: 1492686740
     'ruby/setup-ruby@v1.336.0':
         ref: 'v1.336.0'
         commit: 'sha1-de492cf36cbab201753d720ce4f4e336cd688c94'
         owner_id: 210414
         repo_id: 231208785
+    'rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f':
+        ref: 'v2.2.0'
+        commit: 'sha1-c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f'
+        owner_id: 208761
+        repo_id: 631633510
+    'rubygems/release-gem@v1.5.0':
+        ref: 'v1.5.0'
+        commit: 'sha1-2654a0fe0dc39725c07fe84d7fe863a084f2424e'
+        owner_id: 208761
+        repo_id: 731435765
+        uses:
+            - 'rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f'
