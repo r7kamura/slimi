@@ -17,7 +17,7 @@ RSpec.describe Slimi::Filters::Interpolation do
 
       it 'converts it into :multi nodes' do
         is_expected.to eq(
-          [:multi, [:slimi, :text, :verbatim, [:multi, [:multi, [:slimi, :position, 4, 5, [:slimi, :output, false, 'a', [:multi]]]]]], [:newline]]
+          [:multi, [:slimi, :text, :verbatim, [:multi, [:multi, [:slimi, :position, 4, 5, [:slimi, :output, true, 'a', [:multi]]]]]], [:newline]]
         )
       end
     end
@@ -29,7 +29,7 @@ RSpec.describe Slimi::Filters::Interpolation do
 
       it 'converts it into :multi nodes' do
         is_expected.to eq(
-          [:multi, [:slimi, :text, :verbatim, [:multi, [:multi, [:slimi, :position, 5, 6, [:slimi, :output, true, 'a', [:multi]]]]]], [:newline]]
+          [:multi, [:slimi, :text, :verbatim, [:multi, [:multi, [:slimi, :position, 5, 6, [:slimi, :output, false, 'a', [:multi]]]]]], [:newline]]
         )
       end
     end
