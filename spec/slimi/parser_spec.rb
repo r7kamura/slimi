@@ -205,6 +205,22 @@ RSpec.describe Slimi::Parser do
       end
     end
 
+    context 'with Slim comment starting with brackets' do
+      let(:source) do
+        <<~SLIM
+          /[a] b
+            c
+          p
+        SLIM
+      end
+
+      it 'returns expected s-expression' do
+        is_expected.to eq(
+          [:multi, [:newline], [:newline], [:html, :tag, 'p', %i[html attrs], [:multi, [:newline]]]]
+        )
+      end
+    end
+
     context 'with verbatim text block' do
       let(:source) do
         <<~SLIM
