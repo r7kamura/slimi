@@ -291,6 +291,24 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'Hash data and aria attributes',
+      <<~SLIM,
+        a data={ b: 1, c: { d: "<" } } aria={ e: true, f: false }
+      SLIM
+      <<~HTML
+        <a aria-e="" aria-f="false" data-b="1" data-c-d="&lt;"></a>
+      HTML
+    ],
+    [
+      'non-Hash data attribute',
+      <<~SLIM,
+        a data=1
+      SLIM
+      <<~HTML
+        <a data="1"></a>
+      HTML
+    ],
+    [
       'do-less control',
       <<~SLIM,
         - 2.times

@@ -3,7 +3,7 @@
 module Slimi
   module Filters
     class Splat < Base
-      define_options :attr_quote, :format, :merge_attrs, :sort_attrs, use_html_safe: ''.respond_to?(:html_safe?)
+      define_options :attr_quote, :format, :merge_attrs, :sort_attrs, hyphen_attrs: %w[data aria], use_html_safe: ''.respond_to?(:html_safe?)
 
       # @param [Array] exp
       # @return [Array]
@@ -20,7 +20,7 @@ module Slimi
       # @param [Array<Array>] attrs
       # @return [Array]
       def on_html_attrs(*attrs)
-        return super unless attrs.any? { |attr| splat?(attr) }
+        return super unless attrs.any? { |attr| splat?(attr) || hyphen_attribute?(attr) }
 
         @splat_options ||= unique_name
         builder = unique_name
@@ -64,6 +64,12 @@ module Slimi
         attr[0] == :slimi && attr[1] == :splat
       end
 
+      # @param [Array] attr
+      # @return [Boolean]
+      def hyphen_attribute?(attr)
+        attr[0] == :html && attr[1] == :attr && options[:hyphen_attrs].include?(attr[2]) && attr[3][0] == :slimi && attr[3][1] == :attrvalue
+      end
+
       # @return [Hash]
       def splat_builder_options
         {
@@ -105,10 +111,21 @@ module Slimi
             value = value.is_a?(::Array) ? value.flatten.map(&:to_s).reject(&:empty?).join(delimiter) : value.to_s
             store(name, escape_html(escape, value)) unless value.empty?
           elsif value.is_a?(::Hash)
-            value.each do |key, nested_value|
-              code_attribute("#{name}-#{key}", escape, nested_value)
-            end
+            hyphen_attribute(name, escape, value)
           elsif value != false && !value.nil?
+            store(name, value == true ? true : escape_html(escape, value.to_s))
+          end
+        end
+
+        # @param [String] name
+        # @param [Boolean] escape
+        # @param [Object] value
+        def hyphen_attribute(name, escape, value)
+          if value.is_a?(::Hash)
+            value.each do |key, nested_value|
+              hyphen_attribute("#{name}-#{key}", escape, nested_value)
+            end
+          else
             store(name, value == true ? true : escape_html(escape, value.to_s))
           end
         end
