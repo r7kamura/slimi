@@ -19,11 +19,11 @@ module Slimi
             code = scanner[1]
             begin2 = begin_ + charpos + 2
             if code.start_with?('{') && code.end_with?('}')
-              escape = true
+              escape = false
               code = code[1..-2]
               begin2 += 1
             else
-              escape = false
+              escape = true
             end
             block << [:slimi, :position, begin2, begin2 + code.length, [:slimi, :output, escape, code, [:multi]]]
           elsif (value = scanner.scan(/([#\\]?[^#\\]*([#\\][^\\\#{][^#\\]*)*)/)) # rubocop:disable Lint/DuplicateBranch
