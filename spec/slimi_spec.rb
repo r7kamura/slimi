@@ -129,6 +129,16 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'closed tag on last line without newline',
+      <<~SLIM.chomp,
+        p a
+        br /
+      SLIM
+      <<~HTML
+        <p>a</p><br />
+      HTML
+    ],
+    [
       'tag with indented content',
       <<~SLIM,
         p
