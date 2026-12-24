@@ -109,6 +109,104 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'white space markers in tag',
+      <<~SLIM,
+        b
+        a> x
+        b
+        a< x
+        b
+        a<> x
+        b
+      SLIM
+      <<~HTML
+        <b></b><a>x</a> <b></b> <a>x</a><b></b> <a>x</a> <b></b>
+      HTML
+    ],
+    [
+      'white space markers in output',
+      <<~SLIM,
+        b
+        => 1
+        b
+        =< 2
+        b
+        =<> 3
+        b
+      SLIM
+      <<~HTML
+        <b></b>1 <b></b> 2<b></b> 3 <b></b>
+      HTML
+    ],
+    [
+      'string literal right after output indicator',
+      <<~SLIM,
+        ='a'
+        p='b'
+      SLIM
+      <<~HTML
+        a<p>b</p>
+      HTML
+    ],
+    [
+      'white space markers in tag output',
+      <<~SLIM,
+        b
+        a=> 1
+        b
+        a=< 2
+        b
+        a=<> 3
+        b
+      SLIM
+      <<~HTML
+        <b></b><a>1</a> <b></b> <a>2</a><b></b> <a>3</a> <b></b>
+      HTML
+    ],
+    [
+      'white space markers in verbatim text',
+      <<~SLIM,
+        b
+        |> 1
+        b
+        |< 2
+        b
+        |<> 3
+        b
+      SLIM
+      <<~HTML
+        <b></b>1 <b></b> 2<b></b> 3 <b></b>
+      HTML
+    ],
+    [
+      'white space marker before attributes',
+      <<~SLIM,
+        a.b> href="c" d
+        b
+      SLIM
+      <<~HTML
+        <a class="b" href="c">d</a> <b></b>
+      HTML
+    ],
+    [
+      'inline HTML right after attributes',
+      <<~SLIM,
+        li id="a"<b>c</b>
+      SLIM
+      <<~HTML
+        <li id="a"><b>c</b></li>
+      HTML
+    ],
+    [
+      'multiple spaces before text in tag',
+      <<~SLIM,
+        p  a
+      SLIM
+      <<~HTML
+        <p> a</p>
+      HTML
+    ],
+    [
       'double quote in output',
       <<~SLIM,
         = '"'

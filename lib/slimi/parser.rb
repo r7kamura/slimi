@@ -129,11 +129,13 @@ module Slimi
     def parse_tag_inner
       tag_name = parse_tag_name
       if tag_name
-        attributes = parse_attributes
+        attributes = %i[html attrs] + parse_tag_attribute_shortcuts
 
         white_space_marker = @scanner.scan(/[<>']*/)
-        with_trailing_white_space = white_space_marker.include?('<') || white_space_marker.include?("'")
-        with_leading_white_space = white_space_marker.include?('>')
+        with_leading_white_space = white_space_marker.include?('<')
+        with_trailing_white_space = white_space_marker.include?('>')
+
+        attributes = parse_attributes(attributes)
 
         tag = [:html, :tag, tag_name, attributes]
         @stacks.last << [:static, ' '] if with_leading_white_space
@@ -146,11 +148,11 @@ module Slimi
           content = [:multi]
           tag << content
           @stacks << content
-        elsif @scanner.skip(/[ \t]*=(=?)([<>'])*/)
+        elsif @scanner.skip(/[ \t]*=(=?)([<>]*)/)
           escape = @scanner[1].empty?
           white_space_marker = @scanner[2]
-          with_trailing_white_space2 = !with_trailing_white_space && white_space_marker && (white_space_marker.include?('<') || white_space_marker.include?("'"))
-          with_leading_white_space2 = !with_leading_white_space && white_space_marker && white_space_marker.include?('>')
+          with_leading_white_space2 = !with_leading_white_space && white_space_marker.include?('<')
+          with_trailing_white_space2 = !with_trailing_white_space && white_space_marker.include?('>')
           block = [:multi]
           @stacks.last.insert(-2, [:static, ' ']) if with_leading_white_space2
           @scanner.skip(/[ \t]+/)
@@ -160,7 +162,7 @@ module Slimi
         elsif @scanner.skip(%r{[ \t]*/[ \t]*})
           syntax_error!(Errors::UnexpectedTextAfterClosedTagError) unless @scanner.match?(/\r?\n/)
         else
-          @scanner.skip(/[ \t]+/)
+          @scanner.skip(/ /)
           tag << [:slimi, :text, :inline, parse_text_block]
         end
         true
@@ -262,11 +264,9 @@ module Slimi
     #   e.g. input type="text" value="a" autofocus
     #              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     #                                             `- attributes part
+    # @param [Array] attributes S-expression to which attributes are added.
     # @return [Array] S-expression of attributes.
-    def parse_attributes
-      attributes = %i[html attrs]
-      attributes += parse_tag_attribute_shortcuts
-
+    def parse_attributes(attributes = %i[html attrs])
       if @scanner.scan(@attribute_delimiter_regexp)
         attribute_delimiter_opening = @scanner[1]
         attribute_delimiter_closing = @attribute_delimiters[attribute_delimiter_opening]
@@ -403,8 +403,10 @@ module Slimi
 
     # @return [Boolean]
     def parse_verbatim_text_block_inner
-      if @scanner.skip(/([|']) ?/)
-        with_trailing_white_space = @scanner[1] == "'"
+      if @scanner.skip(/([|'])([<>]{1,2}(?: |(?=\R|$))| ?)/)
+        with_leading_white_space = @scanner[2].include?('<')
+        with_trailing_white_space = @scanner[1] == "'" || @scanner[2].include?('>')
+        @stacks.last << [:static, ' '] if with_leading_white_space
         @stacks.last << [:slimi, :text, :verbatim, parse_text_block]
         @stacks.last << [:static, ' '] if with_trailing_white_space
         true
@@ -459,16 +461,16 @@ module Slimi
 
     # @return [Boolean]
     def parse_output_block_inner
-      if @scanner.skip(/=(=?)([<>']*)/)
+      if @scanner.skip(/=(=?)([<>]*)/)
         escape = @scanner[1].empty?
         white_space_marker = @scanner[2]
-        with_trailing_white_space = white_space_marker.include?('<') || white_space_marker.include?("'")
-        with_leading_white_space = white_space_marker.include?('>')
+        with_leading_white_space = white_space_marker.include?('<')
+        with_trailing_white_space = white_space_marker.include?('>')
         block = [:multi]
-        @stacks.last << [:static, ' '] if with_trailing_white_space
+        @stacks.last << [:static, ' '] if with_leading_white_space
         @scanner.skip(/[ \t]+/)
         @stacks.last << with_position { [:slimi, :output, escape, parse_broken_lines, block] }
-        @stacks.last << [:static, ' '] if with_leading_white_space
+        @stacks.last << [:static, ' '] if with_trailing_white_space
         @stacks << block
       else
         false
