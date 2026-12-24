@@ -369,7 +369,7 @@ module Slimi
 
     # @return [Boolean]
     def parse_html_conditional_comment_inner
-      if @scanner.skip(%r{/\[\s*(.*?)\s*\][ \t]*})
+      if @scanner.skip(%r{/\[\s*(.*?)\s*\][ \t]*(?=\R|$)})
         block = [:multi]
         @stacks.last << [:html, :condcomment, @scanner[1], block]
         @stacks << block
