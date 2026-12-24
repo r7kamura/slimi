@@ -545,7 +545,8 @@ module Slimi
 
         @scanner.pos += @scanner.matched_size
         result << [:newline]
-        result << parse_interpolate_line
+        interpolate = parse_interpolate_line
+        result << interpolate if interpolate
       end
 
       result

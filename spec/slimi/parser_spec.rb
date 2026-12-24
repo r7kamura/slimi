@@ -534,6 +534,18 @@ RSpec.describe Slimi::Parser do
       end
     end
 
+    context 'with embedded template ending with a whitespace-only line without newline' do
+      let(:source) do
+        "ruby:\n  a\n  "
+      end
+
+      it 'returns expected s-expression' do
+        is_expected.to eq(
+          [:multi, [:slimi, :embedded, 'ruby', [:multi, [:newline], [:slimi, :interpolate, 8, 9, 'a'], [:newline]], %i[html attrs]]]
+        )
+      end
+    end
+
     context 'with CR+LF with code block' do
       let(:source) do
         "- a\r\n"
