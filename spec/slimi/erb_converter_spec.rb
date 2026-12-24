@@ -44,7 +44,9 @@ RSpec.describe Slimi::ErbConverter do
         <head>
         <title>Hello World!</title>
         <!--Meta tags
+
         with long explanatory
+
         multiline comment-->
         <meta content="template language" name="description" />
         <!--Stylesheets-->
@@ -58,11 +60,14 @@ RSpec.describe Slimi::ErbConverter do
         </script><script src="old-ie2.js">
         </script><![endif]--><style type="text/css">
         body {
-        background-color: red;
+
+          background-color: red;
+
         }</style>
         </head><body>
         <div id="container">
         <p>Hello
+
         World!</p>
         <p><%= ::Temple::Utils.escape_html(("dynamic text with\nnewline")) %>
         </p></div></body></html>

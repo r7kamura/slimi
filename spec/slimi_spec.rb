@@ -35,6 +35,70 @@ RSpec.describe Slimi do
       HTML
     ],
     [
+      'multi-line text',
+      <<~SLIM,
+        p
+          | a
+              b
+
+            c
+      SLIM
+      <<~HTML
+        <p>a
+          b
+
+        c</p>
+      HTML
+    ],
+    [
+      'text right after multi-byte tag name',
+      <<~SLIM,
+        あ。
+          い
+      SLIM
+      <<~HTML
+        <あ>。
+         い</あ>
+      HTML
+    ],
+    [
+      'multi-line text in tag',
+      <<~SLIM,
+        p a
+          b
+      SLIM
+      <<~HTML
+        <p>a
+        b</p>
+      HTML
+    ],
+    [
+      'multi-line javascript',
+      <<~SLIM,
+        javascript:
+          if (a) {
+            b
+          }
+      SLIM
+      <<~HTML
+        <script>if (a) {
+          b
+        }</script>
+      HTML
+    ],
+    [
+      'multi-line ruby',
+      <<~SLIM,
+        ruby:
+          a = 1
+          b = 2
+        = b
+      SLIM
+      <<~HTML
+        2
+      HTML
+    ],
+    [
       'tag with indented content',
       <<~SLIM,
         p

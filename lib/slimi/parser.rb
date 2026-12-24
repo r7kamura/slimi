@@ -505,6 +505,13 @@ module Slimi
       indent_from_last_match
     end
 
+    # @return [Integer] Width of the current line before the current position.
+    def current_indent
+      charpos = @scanner.charpos
+      line_begin = (@scanner.string.rindex("\n", charpos - 1) || -1) + 1
+      @scanner.string[line_begin...charpos].gsub("\t", ' ' * 4).length
+    end
+
     # @return [Integer]
     def indent_from_last_match
       @scanner.matched.chars.map do |char|
@@ -529,16 +536,24 @@ module Slimi
       end
     end
 
-    # @todo Append new_line for each empty line.
+    # Keep line breaks and relative indentation of the text.
+    # @return [Array] S-expression.
     def parse_text_block
       result = [:multi]
+      empty_lines = 0
 
+      text_indent = current_indent
       interpolate = parse_interpolate_line
-      result << interpolate if interpolate
+      if interpolate
+        result << interpolate
+      else
+        text_indent = nil
+      end
 
       until @scanner.eos?
         if @scanner.skip(/\r?\n[ \t]*(?=\r?\n)/)
           result << [:newline]
+          empty_lines += 1
           next
         end
 
@@ -549,7 +564,12 @@ module Slimi
         @scanner.pos += @scanner.matched_size
         result << [:newline]
         interpolate = parse_interpolate_line
-        result << interpolate if interpolate
+        next unless interpolate
+
+        result << [:static, ("\n" * (empty_lines + 1)) + (' ' * [indent - text_indent, 0].max)] if text_indent
+        text_indent = [text_indent, indent].compact.min
+        empty_lines = 0
+        result << interpolate
       end
 
       result

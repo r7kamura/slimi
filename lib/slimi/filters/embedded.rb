@@ -16,6 +16,11 @@ module Slimi
         @collected << text
         nil
       end
+
+      def on_static(text)
+        @collected << text
+        nil
+      end
     end
 
     # @api private
