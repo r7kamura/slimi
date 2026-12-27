@@ -1,0 +1,8 @@
+main
+  nav
+    a href=url Home
+  h1= title
+  - posts.each_with_index do |post, index|
+    article.card data-index=index
+      h2= post
+      p Post #{index + 1}
