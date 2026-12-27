@@ -22,7 +22,7 @@ module Slimi
     desc 'parse', 'Convert Slim into Temple expression'
     def parse
       slim = $stdin.read
-      expression = Parser.new.call(slim)
+      expression = LegacyParser.new.call(slim)
       pp expression
     end
 
