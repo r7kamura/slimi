@@ -258,6 +258,8 @@ module Slimi
       value = +''
       count = 0
       loop do
+        syntax_error!(Errors::UnexpectedEosError) if @scanner.eos?
+
         if @scanner.match?(/#{quote}/)
           if count.zero?
             end_ = @scanner.charpos
