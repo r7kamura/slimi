@@ -134,7 +134,7 @@ module Slimi
     end
 
     def initialize
-      @source = +"_slimi_buffer = +''\n"
+      @source = +''
       @tag_index = 0
     end
 
@@ -147,35 +147,44 @@ module Slimi
 
     def open_dynamic_tag(default_tag, sort_attrs:)
       @tag_index += 1
-      name = "_slimi_tag_#{@tag_index}"
-      code('_slimi_attributes = ::Slimi::Generator::DynamicTagAttributes.new')
+      name = "#{@prefix}tag_#{@tag_index}"
+      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new")
       yield
-      code("#{name} = _slimi_attributes.extract_tag(#{default_tag.dump})")
-      code("_slimi_buffer << '<' << #{name} << _slimi_attributes.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      ruby("#{name} = #{@attributes_name}.extract_tag(#{default_tag.dump})")
+      ruby("#{@buffer_name} << '<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       name
     end
 
     def close_dynamic_tag(name)
-      code("_slimi_buffer << '</' << #{name} << '>'")
+      ruby("#{@buffer_name} << '</' << #{name} << '>'")
     end
 
-    def code(source)
+    def generate(template)
+      @prefix = unused_prefix(template)
+      @buffer_name = "#{@prefix}buffer"
+      @attributes_name = "#{@prefix}attributes"
+      ruby("#{@buffer_name} = +''")
+      yield
+      ruby(@buffer_name)
+    end
+
+    def ruby(source)
       @source << source << "\n"
     end
 
     def text(value)
-      code("_slimi_buffer << #{value.dump}")
+      ruby("#{@buffer_name} << #{value.dump}")
     end
 
     def escaped(expression)
-      code("_slimi_buffer << ::CGI.escapeHTML((#{expression}\n).to_s)")
+      ruby("#{@buffer_name} << ::CGI.escapeHTML((#{expression}\n).to_s)")
     end
 
     def collect_attributes(sort_attrs:)
       @collecting_attributes = true
-      code('_slimi_attributes = ::Slimi::Generator::Attributes.new')
+      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new")
       yield
-      code("_slimi_buffer << _slimi_attributes.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      ruby("#{@buffer_name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
     end
 
@@ -196,27 +205,27 @@ module Slimi
     end
 
     def dynamic_attribute(name, expression)
-      return code("_slimi_attributes.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
+      return ruby("#{@attributes_name}.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
 
-      code("_slimi_buffer << ::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
+      ruby("#{@buffer_name} << ::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
     end
 
     def collect_splat_attributes(sort_attrs:)
-      code('_slimi_attributes = ::Slimi::Generator::SplatAttributes.new')
+      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new")
       yield
-      code("_slimi_buffer << _slimi_attributes.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      ruby("#{@buffer_name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
     end
 
     def splat_static_attribute(name, value, escape: true)
-      code("_slimi_attributes.static(#{name.dump}, #{escaped_static_value(value, escape).dump})")
+      ruby("#{@attributes_name}.static(#{name.dump}, #{escaped_static_value(value, escape).dump})")
     end
 
     def splat_code_attribute(name, escape, expression)
-      code("_slimi_attributes.code(#{name.dump}, #{escape ? 'true' : 'false'}, (#{expression}\n))")
+      ruby("#{@attributes_name}.code(#{name.dump}, #{escape ? 'true' : 'false'}, (#{expression}\n))")
     end
 
     def splat_attributes(expression)
-      code("_slimi_attributes.splat((#{expression}\n))")
+      ruby("#{@attributes_name}.splat((#{expression}\n))")
     end
 
     def escaped_static_value(value, escape)
@@ -224,11 +233,17 @@ module Slimi
     end
 
     def raw(expression)
-      code("_slimi_buffer << (#{expression}\n).to_s")
+      ruby("#{@buffer_name} << (#{expression}\n).to_s")
     end
 
-    def finish
-      @source << "_slimi_buffer\n"
+    private
+
+    def unused_prefix(template)
+      return '_slimi_' unless template.include?('_slimi_')
+
+      index = 1
+      index += 1 while template.include?("_slimi#{index}_")
+      "_slimi#{index}_"
     end
   end
 end

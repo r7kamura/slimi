@@ -7,6 +7,9 @@ RSpec.describe Slimi::Compiler do
   describe '#call' do
     [
       '*{} hi',
+      '*{tag: :span} = (_slimi_tag_1 = "hi")',
+      '*{tag: :span} _slimi_buffer',
+      "*{tag: :section} id=1\n  *{tag: :span} *{title: 2} = (_slimi1_tag_2 = _slimi_tag_1 = 'hi')",
       '*{tag: "span", id: 1} hi',
       '*{"tag" => "strong"} = 1',
       '*{tag: ""} hi',
