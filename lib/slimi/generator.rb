@@ -134,10 +134,17 @@ module Slimi
     end
 
     def initialize
-      @source = +"_slimi_buffer = +''\n"
+      @source = +''
     end
 
-    def code(source)
+    def generate(template)
+      @prefix = unused_prefix(template) if template.include?('_slimi_')
+      code("_slimi_buffer = +''")
+      yield
+      code('_slimi_buffer')
+    end
+
+    def ruby(source)
       @source << source << "\n"
     end
 
@@ -205,8 +212,18 @@ module Slimi
       code("_slimi_buffer << (#{expression}\n).to_s")
     end
 
-    def finish
-      @source << "_slimi_buffer\n"
+    private
+
+    def code(statement)
+      return ruby(statement) unless @prefix
+
+      ruby(statement.sub(/\A(?:_slimi_buffer << )?_slimi_/) { |prefix| prefix.gsub('_slimi_', @prefix) })
+    end
+
+    def unused_prefix(template)
+      index = 1
+      index += 1 while template.include?("_slimi#{index}_")
+      "_slimi#{index}_"
     end
   end
 end

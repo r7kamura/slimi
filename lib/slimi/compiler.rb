@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'ripper'
 require 'slimi'
 require 'slimi/generator'
 require 'slimi/template_error'
@@ -16,15 +17,14 @@ module Slimi
       raise TemplateError, result.errors.first unless result.success?
 
       @sort_attrs = sort_attrs
-      compile_document(result.document)
+      compile_document(result.document, source)
     end
 
     private
 
-    def compile_document(document)
+    def compile_document(document, source)
       @generator = Generator.new
-      visit_body(document.body)
-      @generator.finish
+      @generator.generate(source) { visit_body(document.body) }
     end
 
     def visit_body(nodes)
@@ -33,7 +33,7 @@ module Slimi
       while index < nodes.size
         node = nodes[index]
         if node.is_a?(ControlNode)
-          index = visit_condition(nodes, index)
+          index = visit_control(nodes, index)
         else
           visit(node)
           index += 1
@@ -41,9 +41,26 @@ module Slimi
       end
     end
 
+    def visit_control(nodes, index)
+      node = nodes[index]
+      return visit_condition(nodes, index) if node.ruby_source.match?(/\A(?:if|unless)\b/)
+
+      unsupported(node, 'control statement') unless node.body.empty? && local_assignment?(node.ruby_source)
+      @generator.ruby(node.ruby_source)
+      index + 1
+    end
+
+    def local_assignment?(source)
+      case ::Ripper.sexp(source)
+      in [:program, [[:assign, [:var_field, [:@ident, _, _]], [type, *]]]]
+        !%i[assign massign mrhs_add_star mrhs_new_from_args opassign].include?(type)
+      else
+        false
+      end
+    end
+
     def visit_condition(nodes, index)
       node = nodes[index]
-      unsupported(node, 'control statement') unless node.ruby_source.match?(/\A(?:if|unless)\b/)
       visit_branch(node)
       index += 1
       if node.ruby_source.start_with?('if')
@@ -56,7 +73,7 @@ module Slimi
         visit_branch(nodes[index])
         index += 1
       end
-      @generator.code('end')
+      @generator.ruby('end')
       index
     end
 
@@ -65,7 +82,7 @@ module Slimi
     end
 
     def visit_branch(node)
-      @generator.code(node.ruby_source)
+      @generator.ruby(node.ruby_source)
       visit_body(node.body)
     end
 
