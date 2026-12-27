@@ -128,9 +128,27 @@ module Slimi
         return
       end
 
+      if name == 'class'
+        @generator.class_attribute(attributes.map { |attribute| class_expression(attribute) })
+        return
+      end
+
       unsupported(attributes.last, 'duplicate attribute') unless attributes.one?
       unsupported(attributes.first, 'unescaped attribute') unless attributes.first.escape?
       visit_attribute_value(name, attributes.first.value)
+    end
+
+    def class_expression(attribute)
+      return attribute.value.dump if attribute.is_a?(ShorthandAttributeNode)
+
+      unsupported(attribute, 'unescaped attribute') unless attribute.escape?
+      value = attribute.value
+      case value
+      when InterpolatedStringNode then unsupported(value, 'attribute interpolation')
+      when StringNode then value.content_location.slice.dump
+      when RubyExpressionNode then @generator.class_expression(value.ruby_source)
+      else "''"
+      end
     end
 
     def visit_attribute_value(name, value)

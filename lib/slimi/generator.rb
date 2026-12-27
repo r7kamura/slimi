@@ -10,9 +10,14 @@ module Slimi
         return '' if value.empty?
       else
         return '' unless value
+
         value = '' if value.equal?(true)
       end
       %( #{name}="#{::CGI.escapeHTML(value.to_s)}")
+    end
+
+    def self.class_names(values)
+      values.flatten.map(&:to_s).reject(&:empty?).join(' ')
     end
 
     def initialize
@@ -33,6 +38,16 @@ module Slimi
 
     def literal_attribute(name, value)
       text(Generator.attribute(name, value))
+    end
+
+    def class_expression(expression)
+      "::Slimi::Generator.class_names([#{expression}\n])"
+    end
+
+    def class_attribute(expressions)
+      return dynamic_attribute('class', expressions.first) if expressions.one?
+
+      dynamic_attribute('class', "[#{expressions.join(', ')}].reject(&:empty?).join(' ')")
     end
 
     def dynamic_attribute(name, expression)

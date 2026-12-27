@@ -47,10 +47,41 @@ RSpec.describe Slimi::Compiler do
     ].each do |source|
       it "matches Slim and the legacy engine for #{source.inspect}" do
         name = %q(<A & B>"')
-        expected = Slim::Template.new { source }.render(self, name:)
+        expected = Slim::Template.new { source }.render(self, name: name)
         expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
         expect(eval(described_class.new.call(source), binding)).to eq(expected)
       end
+    end
+
+    [
+      '.alpha class="beta" class=nil class="gamma"',
+      '.alpha class="beta" class="" class="gamma"',
+      '.alpha class="beta" class=[[""], :gamma, nil, :delta, [true, false]]',
+      '.alpha class=:beta,:gamma',
+      'p class=:a,:b',
+      'p class=[:a]',
+      'p class=[nil,["",nil]] class=""',
+      'a class=true class=false',
+      'a class=false',
+      'a class=true',
+      'p.a class="<b>" class=[name,["&"]]'
+    ].each do |source|
+      it "matches Slim for #{source.inspect}" do
+        name = %q(<A & B>"')
+        expected = Slim::Template.new { source }.render(self, name: name)
+        expect(eval(described_class.new.call(source), binding)).to eq(expected)
+      end
+    end
+
+    it 'evaluates each class expression once and captures its value before the next expression' do
+      source = 'p.a class=record.call(:b) class=record.call(:c)'
+      calls = []
+      record = ->(value) { calls << value }
+      expected = Slim::Template.new { source }.render(self, record: record)
+      expect(calls).to eq(%i[b c])
+      calls.clear
+      expect(eval(described_class.new.call(source), binding)).to eq(expected)
+      expect(calls).to eq(%i[b c])
     end
 
     it 'sorts attributes by default and preserves source order when requested' do
