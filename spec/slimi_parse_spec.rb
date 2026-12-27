@@ -193,6 +193,40 @@ RSpec.describe Slimi, '.parse' do
     expect(parse('javascript title="a: b"').body.first).to be_a(Slimi::TagNode)
   end
 
+  it 'parses JavaScript attributes wrapped in delimiters as an embedded block' do
+    embedded = parse('javascript[type="module"]: foo').body.first
+    expect(embedded).to be_a(Slimi::EmbeddedNode)
+    expect(embedded.slice).to eq('javascript[type="module"]:')
+    expect(embedded.name_location.slice).to eq('javascript')
+    attribute = embedded.attributes.fetch(0)
+    expect(attribute.name_location.slice).to eq('type')
+    expect(attribute.value.slice).to eq('"module"')
+    expect(embedded.body.first.slice).to eq('foo')
+
+    parenthesized = parse('javascript(type="module"): foo').body.first
+    expect(parenthesized).to be_a(Slimi::EmbeddedNode)
+    expect(parenthesized.slice).to eq('javascript(type="module"):')
+    expect(parenthesized.body.first.slice).to eq('foo')
+  end
+
+  it 'keeps a colon inside delimited JavaScript attributes from starting a block' do
+    expect(parse('javascript[title="a: b"]').body.first).to be_a(Slimi::TagNode)
+    expect(parse('javascript(title="a: b")').body.first).to be_a(Slimi::TagNode)
+    embedded = parse('javascript[title="a: b"]: foo').body.first
+    expect(embedded).to be_a(Slimi::EmbeddedNode)
+    expect(embedded.attributes.fetch(0).value.slice).to eq('"a: b"')
+  end
+
+  it 'visits Ruby attributes before interpolations in delimited JavaScript' do
+    document = parse(<<~'SLIM')
+      javascript[type="#{kind}"]:
+        alert(#{name})
+    SLIM
+    nodes = document.each_descendant(type: Slimi::RubyNode).to_a
+    expect(nodes.map(&:ruby_source)).to eq(%w[kind name])
+    expect(nodes.map { |node| node.content_location.start_byte_offset...node.content_location.end_byte_offset }).to eq([19...23, 38...42])
+  end
+
   it 'distinguishes a blank embedded block from its next sibling' do
     expect(parse("ruby:\np Next").body.map(&:slice)).to eq(['ruby:', 'p'])
   end

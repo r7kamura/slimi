@@ -91,11 +91,15 @@ module Slimi
         node
       elsif @scanner.skip(/(ruby|javascript|css|markdown):(?=\s|\z)/)
         embedded(start, @scanner[1])
-      elsif @scanner.skip(/javascript(?=[ \t][^\r\n]*:)/)
+      elsif @scanner.skip(javascript_attribute_header)
         javascript(start)
       else
         tag
       end
+    end
+
+    def javascript_attribute_header
+      /javascript(?=(?:[ \t]|#{@opening.source})[^\r\n]*:)/
     end
 
     def javascript(start)
