@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require 'slim'
+require 'slimi/compiler'
+
+RSpec.describe Slimi::Compiler do
+  describe '#call' do
+    [
+      "- cond=nil\noption selected=nil Text\noption selected=cond Text2\n",
+      '- value = nil',
+      "- value = '<&>'\np title=value = value"
+    ].each do |source|
+      it "matches Slim for #{source.inspect}" do
+        expect(eval(described_class.new.call(source))).to eq(Slim::Template.new { source }.render)
+      end
+    end
+
+    {
+      "- value = values.shift\np= value\np= value" => 1,
+      "- if false\n  - value = values.shift\np= value" => 0,
+      "- if true\n  - value = values.shift\np= value" => 1
+    }.each do |source, count|
+      it "matches Slim and evaluates the right side #{count} times for #{source.inspect}" do
+        values = %w[first second]
+        reference = values.dup
+        expected = Slim::Template.new { source }.render(self, values: reference)
+        expect(eval(described_class.new.call(source), binding)).to eq(expected)
+        expect(values).to eq(reference)
+        expect(values.size).to eq(2 - count)
+      end
+    end
+
+    [
+      '- @value = 1',
+      '- Value = 1',
+      '- _slimi_attributes = 1',
+      '- _slimi_buffer = 1',
+      '- item.value = 1',
+      '- items[0] = 1',
+      '- value += 1',
+      '- value =',
+      "- value = 1\n  p child",
+      '- value = 1 if enabled',
+      '- value = 1, 2',
+      '- value = 1; run',
+      '- value = other = 1',
+      '- value == 1',
+      '- value =~ /a/',
+      '- value, other = pair'
+    ].each do |source|
+      it "rejects #{source.inspect} during compilation" do
+        expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /control statement at line 1/)
+      end
+    end
+  end
+end
