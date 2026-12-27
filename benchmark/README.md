@@ -21,7 +21,9 @@ and HTML entities. The full run also reports microseconds per call
 (median, minimum, maximum) and median allocated objects per call across
 five batches after one warm-up batch. Run on an idle machine.
 
-- parse calls Parser.new.call 500 times per batch.
+- parse calls Slimi.parse when available and Parser.new.call otherwise,
+  500 times per batch. The initial untimed call checks for diagnostics
+  from Slimi.parse and stops the run if any are reported.
 - compile calls Engine.new.call 100 times, including parsing.
 - render calls a method built once from the generated Ruby 50,000 times.
   This includes passing locals and excludes preparing the data.

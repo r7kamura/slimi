@@ -33,10 +33,17 @@ def measure(count, operation)
   [times.sort[2], times.min, times.max, allocations.sort[2]]
 end
 
+def parse_operation(engine, source)
+  return -> { engine::Parser.new.call(source) } unless engine.respond_to?(:parse)
+
+  -> { engine.parse(source) }
+end
+
 def compare(engine, source)
-  parse = -> { engine::Parser.new.call(source) }
+  parse = parse_operation(engine, source)
   compile = -> { engine::Engine.new.call(source) }
-  parse.call
+  parsed = parse.call
+  abort parsed.errors.map(&:message).join("\n") if engine.respond_to?(:parse) && !parsed.success?
   render = renderer(compile.call)
   result = { html: render.call }
   return result if ARGV.include?('--check')
