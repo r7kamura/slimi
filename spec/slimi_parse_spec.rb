@@ -164,6 +164,35 @@ RSpec.describe Slimi, '.parse' do
     expect(nodes.map { |node| node.content_location.start_byte_offset...node.content_location.end_byte_offset }).to eq([22...26, 58...63, 70...74])
   end
 
+  it 'keeps JavaScript attributes in the header and plain text in the body' do
+    embedded = parse("javascript type=\"module\":\n  foo\n").body.first
+    expect(embedded).to be_a(Slimi::EmbeddedNode)
+    expect(embedded.slice).to eq('javascript type="module":')
+    expect(embedded.name_location.slice).to eq('javascript')
+    attribute = embedded.attributes.fetch(0)
+    expect(attribute).to be_a(Slimi::AttributeNode)
+    expect(attribute.name_location.slice).to eq('type')
+    expect(attribute.value).to be_a(Slimi::StringNode)
+    expect(attribute.value.slice).to eq('"module"')
+    expect(embedded.body.first).to be_a(Slimi::TextNode)
+    expect(embedded.body.first.slice).to eq('  foo')
+  end
+
+  it 'visits Ruby attributes before JavaScript interpolations' do
+    document = parse(<<~'SLIM')
+      javascript type="#{kind}" id=user:
+        alert(#{name})
+    SLIM
+    nodes = document.each_descendant(type: Slimi::RubyNode).to_a
+    expect(nodes.map(&:ruby_source)).to eq(%w[kind user name])
+    expect(nodes.map { |node| node.content_location.start_byte_offset...node.content_location.end_byte_offset }).to eq([19...23, 29...33, 45...49])
+  end
+
+  it 'distinguishes an inline JavaScript body from a colon inside a tag attribute' do
+    expect(parse('javascript type="module": alert(#{name})').body.first.body.first.slice).to eq('alert(#{name})')
+    expect(parse('javascript title="a: b"').body.first).to be_a(Slimi::TagNode)
+  end
+
   it 'distinguishes a blank embedded block from its next sibling' do
     expect(parse("ruby:\np Next").body.map(&:slice)).to eq(['ruby:', 'p'])
   end

@@ -91,12 +91,24 @@ module Slimi
         node
       elsif @scanner.skip(/(ruby|javascript|css|markdown):(?=\s|\z)/)
         embedded(start, @scanner[1])
+      elsif @scanner.skip(/javascript(?=[ \t][^\r\n]*:)/)
+        javascript(start)
       else
         tag
       end
     end
 
-    def embedded(start, name)
+    def javascript(start)
+      attributes = []
+      parse_attributes(attributes, terminator: /:(?=\s|\z)/)
+      @scanner.skip(/[ \t]*/)
+      return embedded(start, 'javascript', attributes) if attributes.any? && @scanner.skip(/:(?=\s|\z)/)
+
+      @scanner.pos = start
+      tag
+    end
+
+    def embedded(start, name, attributes = [])
       header = location(start)
       @scanner.skip(/[ \t]*/)
       first = @scanner.pos
@@ -106,7 +118,7 @@ module Slimi
       end
       content = location(first, last)
       child = embedded_body(name, content)
-      EmbeddedNode.new(header, [child], name:, name_location: location(start, start + name.bytesize))
+      EmbeddedNode.new(header, [child], attributes:, name:, name_location: location(start, start + name.bytesize))
     end
 
     def embedded_body(name, content)
@@ -193,7 +205,7 @@ module Slimi
       attributes
     end
 
-    def parse_attributes(attributes)
+    def parse_attributes(attributes, terminator: nil)
       previous = @scanner.pos
       @scanner.skip(/[ \t]*/)
       opening = @scanner.scan(@opening)
@@ -204,10 +216,10 @@ module Slimi
 
         start = @scanner.pos
         if (operator = token(/\*(?=\S)/))
-          expression = ruby_value(closing)
+          expression = ruby_value(closing || terminator)
           attributes << SplatNode.new(location(start), operator_location: operator, content_location: expression)
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
-          attributes << attribute(name, closing)
+          attributes << attribute(name, closing || terminator)
         elsif closing
           error("Expected attribute or #{closing}")
         else
