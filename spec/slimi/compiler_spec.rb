@@ -17,6 +17,9 @@ RSpec.describe Slimi::Compiler do
       'input value=name',
       'p title=nil',
       'p title=false',
+      'p data={foo:1}',
+      'p data={z:true,a:{label:name},b:false,c:nil} data-id="1"',
+      'p data=name',
       'input disabled=true',
       "p\n  | Read\n  a<> href=name here\n  | today",
       'custom-element/',
@@ -47,7 +50,7 @@ RSpec.describe Slimi::Compiler do
     ].each do |source|
       it "matches Slim and the legacy engine for #{source.inspect}" do
         name = %q(<A & B>"')
-        expected = Slim::Template.new { source }.render(self, name: name)
+        expected = Slim::Template.new { source }.render(self, name:)
         expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
         expect(eval(described_class.new.call(source), binding)).to eq(expected)
       end
@@ -68,7 +71,7 @@ RSpec.describe Slimi::Compiler do
     ].each do |source|
       it "matches Slim for #{source.inspect}" do
         name = %q(<A & B>"')
-        expected = Slim::Template.new { source }.render(self, name: name)
+        expected = Slim::Template.new { source }.render(self, name:)
         expect(eval(described_class.new.call(source), binding)).to eq(expected)
       end
     end
@@ -77,11 +80,27 @@ RSpec.describe Slimi::Compiler do
       source = 'p.a class=record.call(:b) class=record.call(:c)'
       calls = []
       record = ->(value) { calls << value }
-      expected = Slim::Template.new { source }.render(self, record: record)
+      expected = Slim::Template.new { source }.render(self, record:)
       expect(calls).to eq(%i[b c])
       calls.clear
       expect(eval(described_class.new.call(source), binding)).to eq(expected)
       expect(calls).to eq(%i[b c])
+    end
+
+    it 'preserves data key order when sorting is disabled' do
+      source = 'p data={z:1,a:2}'
+      expected = Slim::Template.new(sort_attrs: false) { source }.render
+      expect(eval(described_class.new.call(source, sort_attrs: false))).to eq(expected)
+    end
+
+    it 'rejects invalid data attribute names' do
+      source = 'p data={"bad key"=>1}'
+      expect { eval(described_class.new.call(source)) }.to raise_error(Slimi::Errors::InvalidAttributeNameError)
+    end
+
+    it 'rejects duplicate data attributes after expansion' do
+      source = 'p data={foo:1} data-foo="2"'
+      expect { eval(described_class.new.call(source)) }.to raise_error(Slimi::Errors::MultipleAttributesError)
     end
 
     it 'sorts attributes by default and preserves source order when requested' do

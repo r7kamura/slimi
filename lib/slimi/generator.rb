@@ -4,6 +4,44 @@ require 'cgi/escape'
 
 module Slimi
   class Generator
+    class Attributes
+      def initialize
+        @attributes = {}
+      end
+
+      def add(name, value)
+        if name == 'data' && value.is_a?(::Hash)
+          expand(name, value)
+        else
+          store(name, value)
+        end
+      end
+
+      def render(sort_attrs:)
+        sort_attrs ? @attributes.sort.map(&:last).join : @attributes.values.join
+      end
+
+      private
+
+      def expand(name, value)
+        if value.is_a?(::Hash)
+          value.each { |key, child| expand("#{name}-#{key}", child) }
+        else
+          store(name, value.equal?(true) ? true : value.to_s)
+        end
+      end
+
+      def store(name, value)
+        rendered = Generator.attribute(name, value)
+        return if rendered.empty?
+
+        raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
+        raise Errors::MultipleAttributesError, "Multiple #{name} attributes specified" if @attributes.key?(name)
+
+        @attributes[name] = rendered
+      end
+    end
+
     def self.attribute(name, value)
       if name == 'class'
         value = value.to_s
@@ -36,7 +74,17 @@ module Slimi
       code("_slimi_buffer << ::CGI.escapeHTML((#{expression}\n).to_s)")
     end
 
+    def collect_attributes(sort_attrs:)
+      @collecting_attributes = true
+      code('_slimi_attributes = ::Slimi::Generator::Attributes.new')
+      yield
+      code("_slimi_buffer << _slimi_attributes.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      @collecting_attributes = false
+    end
+
     def literal_attribute(name, value)
+      return dynamic_attribute(name, value.dump) if @collecting_attributes
+
       text(Generator.attribute(name, value))
     end
 
@@ -51,6 +99,8 @@ module Slimi
     end
 
     def dynamic_attribute(name, expression)
+      return code("_slimi_attributes.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
+
       code("_slimi_buffer << ::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
     end
 

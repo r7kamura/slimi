@@ -118,6 +118,13 @@ module Slimi
 
       attributes.each { |attribute| unsupported(attribute, 'splat') if attribute.is_a?(SplatNode) }
       groups = attributes.group_by(&:name)
+      if groups['data']&.first&.value.is_a?(RubyExpressionNode)
+        @generator.collect_attributes(sort_attrs: @sort_attrs) do
+          groups.each { |name, values| visit_attribute(name, values) }
+        end
+        return
+      end
+
       names = @sort_attrs ? groups.keys.sort : groups.keys
       names.each { |name| visit_attribute(name, groups.fetch(name)) }
     end
