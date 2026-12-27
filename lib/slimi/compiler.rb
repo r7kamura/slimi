@@ -83,13 +83,16 @@ module Slimi
 
     def visit_output(node)
       unsupported(node, 'output block') unless node.body.empty?
-      unsupported(node, 'whitespace control') if node.whitespace_control_location
+      whitespace = node.whitespace_control_location&.slice
+      unsupported(node, 'whitespace control') if whitespace && whitespace != '>'
 
       if node.escape?
         @generator.escaped(node.ruby_source)
       else
         @generator.raw(node.ruby_source)
       end
+      yield if block_given?
+      @generator.text(' ') if whitespace
     end
 
     def visit_tag(node)
@@ -106,8 +109,14 @@ module Slimi
     def visit_tag_body(node)
       if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
         @generator.text(' />')
+        return
+      end
+
+      @generator.text('>')
+      first = node.body.first
+      if first.is_a?(OutputNode) && first.location.start_line == node.location.end_line
+        visit_output(first) { @generator.text("</#{node.name}>") }
       else
-        @generator.text('>')
         visit_body(node.body)
         @generator.text("</#{node.name}>")
       end
