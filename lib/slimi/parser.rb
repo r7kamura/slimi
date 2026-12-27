@@ -4,6 +4,7 @@ module Slimi
   class Parser
     DELIMITERS = { '(' => ')', '[' => ']', '{' => '}' }.freeze
     SHORTCUTS = { '#' => { attr: 'id' }.freeze, '.' => { attr: 'class' }.freeze }.freeze
+    SPLAT = /\*(?=\S)/
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
     ATTRIBUTE = %r{[^\s"'<>/=()\[\]{}]+}
 
@@ -147,6 +148,8 @@ module Slimi
       marker = @scanner.check(@marker)
       if marker
         name = @shortcuts.fetch(marker)[:tag]&.dup || @default_tag
+      elsif @scanner.match?(SPLAT)
+        name = @default_tag
       else
         name_location = token(TAG) || error('Unknown line indicator')
         name = name_location.slice
@@ -203,7 +206,7 @@ module Slimi
         return if closing && @scanner.skip(closing)
 
         start = @scanner.pos
-        if (operator = token(/\*(?=\S)/))
+        if (operator = token(SPLAT))
           expression = ruby_value(closing)
           attributes << SplatNode.new(location(start), operator_location: operator, content_location: expression)
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))

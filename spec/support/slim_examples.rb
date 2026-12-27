@@ -5,11 +5,14 @@ require 'stringio'
 
 class SlimExamples
   LANGUAGES = {
+    'Diagnostic' => 'text',
     'HTML' => 'html',
     'Interpolations' => 'json',
+    'Legacy rendering' => 'text',
     'Local variables' => 'json',
     'Options' => 'json',
     'Parse errors' => 'text',
+    'Ruby ranges' => 'json',
     'Slim' => 'slim',
     'Syntax tree' => 'text'
   }.freeze
@@ -96,8 +99,12 @@ class SlimExamples
     ['Local variables', 'Options'].each do |label|
       @blocks[label] = ::JSON.parse(@blocks.fetch(label, '{}')).transform_keys(&:to_sym)
     end
+    raise "Unexpected Diagnostic in #{@title}" if @blocks.key?('Diagnostic')
+
     validate_tree if @blocks.key?('Syntax tree')
     validate_interpolations if @blocks.key?('Interpolations')
+    validate_ruby_ranges if @blocks.key?('Ruby ranges')
+    validate_legacy_rendering if @blocks.key?('Legacy rendering')
   end
 
   def validate_tree
@@ -114,15 +121,39 @@ class SlimExamples
     raise "Expected interpolation pairs in #{@title}" unless pairs.is_a?(::Array) && !pairs.empty?
 
     pairs.each do |pair|
-      raise "Invalid interpolation pair in #{@title}" unless pair.is_a?(::Array) && pair.size == 2 && pair.last.is_a?(::String) && pair.first == "\#{#{pair.last}}"
+      raise "Invalid interpolation pair in #{@title}" unless pair.is_a?(::Array) && pair.size == 2 && pair.all? { |range| valid_range?(range) }
     end
     @blocks['Interpolations'] = pairs
   end
 
+  def validate_ruby_ranges
+    ranges = ::JSON.parse(@blocks.fetch('Ruby ranges'))
+    raise "Expected Ruby ranges in #{@title}" unless ranges.is_a?(::Array) && !ranges.empty?
+
+    ranges.each do |range|
+      raise "Invalid Ruby range in #{@title}" unless valid_range?(range)
+    end
+    @blocks['Ruby ranges'] = ranges
+  end
+
+  def validate_legacy_rendering
+    name = @blocks.fetch('Legacy rendering').chomp
+    raise "Invalid Legacy rendering in #{@title}" unless name.match?(/\A[A-Z]\w*Error\z/)
+  end
+
+  def valid_range?(range)
+    range.is_a?(::Array) && range.size == 3 && range.first.is_a?(::String) && range.drop(1).all?(::Integer)
+  end
+
   def extract_error
-    raise "Unexpected sections in #{@title}" unless @blocks.size == 2
+    raise "Missing Diagnostic in #{@title}" unless @blocks.key?('Diagnostic')
+    raise "Unexpected sections in #{@title}" unless @blocks.size == 3
     raise "Expected one error in #{@title}" unless @blocks.fetch('Parse errors').lines.one?
 
+    extract_position
+  end
+
+  def extract_position
     match = @blocks.fetch('Slim').match(/\A([^👉👈]*)👉👈([^👉👈]*)\z/)
     raise "Expected one error position in #{@title}" unless match
 

@@ -45,6 +45,40 @@ RSpec.describe Slimi, '.parse' do
     expect(nodes.first.slice).to eq('- if true')
   end
 
+  it 'preserves all three splats on an implicit div' do
+    document = parse('*{a: 1, b: 2} *[[:c, 3], [:d, 4]] *[[:e, 5], [:f, 6]] This is my title')
+    tag = document.body.first
+    expect(tag.name).to eq('div')
+    expect(tag.name_location).to be_nil
+    expect(tag.attributes.size).to eq(3)
+    expect(tag.attributes).to all(be_a(Slimi::SplatNode))
+    expect(document.each_descendant(type: Slimi::RubyExpressionNode).map do |node|
+      location = node.content_location
+      [node.ruby_source, location.start_byte_offset...location.end_byte_offset]
+    end).to eq(
+      [
+        ['{a: 1, b: 2}', 1...13],
+        ['[[:c, 3], [:d, 4]]', 15...33],
+        ['[[:e, 5], [:f, 6]]', 35...53]
+      ]
+    )
+    expect(tag.body.first.slice).to eq('This is my title')
+  end
+
+  it 'uses the default tag for leading splats and shortcuts unless a tag is explicit' do
+    implicit, explicit, shorthand = parse("*attrs\ndiv *attrs\n.card#main *attrs", default_tag: 'aside').body
+    expect(implicit.name).to eq('aside')
+    expect(explicit.name_location.slice).to eq('div')
+    expect(shorthand.name).to eq('aside')
+    expect(shorthand.attributes.map(&:slice)).to eq(['.card', '#main', '*attrs'])
+  end
+
+  it 'rejects missing, separated and unterminated leading splat expressions' do
+    ['*', '* attrs', '*{'].each do |source|
+      expect(described_class.parse(source)).not_to be_success
+    end
+  end
+
   it 'skips a leading UTF-8 BOM without rewriting the document' do
     source = "\uFEFFp OK"
     document = parse(source)
