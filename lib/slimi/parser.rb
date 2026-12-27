@@ -92,12 +92,28 @@ module Slimi
         node
       elsif @scanner.skip(/(ruby|javascript|css|markdown):(?=\s|\z)/)
         embedded(start, @scanner[1])
+      elsif @scanner.skip(javascript_attribute_header)
+        javascript(start)
       else
         tag
       end
     end
 
-    def embedded(start, name)
+    def javascript_attribute_header
+      /javascript(?=(?:[ \t]|#{@opening.source})[^\r\n]*:)/
+    end
+
+    def javascript(start)
+      attributes = []
+      parse_attributes(attributes, terminator: /:(?=\s|\z)/)
+      @scanner.skip(/[ \t]*/)
+      return embedded(start, 'javascript', attributes) if attributes.any? && @scanner.skip(/:(?=\s|\z)/)
+
+      @scanner.pos = start
+      tag
+    end
+
+    def embedded(start, name, attributes = [])
       header = location(start)
       @scanner.skip(/[ \t]*/)
       first = @scanner.pos
@@ -107,7 +123,7 @@ module Slimi
       end
       content = location(first, last)
       child = embedded_body(name, content)
-      EmbeddedNode.new(header, [child], name:, name_location: location(start, start + name.bytesize))
+      EmbeddedNode.new(header, [child], attributes:, name:, name_location: location(start, start + name.bytesize))
     end
 
     def embedded_body(name, content)
@@ -196,7 +212,7 @@ module Slimi
       attributes
     end
 
-    def parse_attributes(attributes)
+    def parse_attributes(attributes, terminator: nil)
       previous = @scanner.pos
       @scanner.skip(/[ \t]*/)
       opening = @scanner.scan(@opening)
@@ -207,12 +223,12 @@ module Slimi
 
         start = @scanner.pos
         if (operator = token(SPLAT))
-          expression = ruby_value(closing)
+          expression = ruby_value(closing || terminator)
           attributes << SplatNode.new(location(start), operator_location: operator, content_location: expression)
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
-          attributes << attribute(name, closing)
+          attributes << attribute(name, closing || terminator)
         elsif closing
-          error("Expected attribute or #{closing}")
+          error("Expected attribute or #{closing}", attribute_error_offset)
         else
           @scanner.pos = previous
           return
@@ -220,6 +236,12 @@ module Slimi
         previous = @scanner.pos
         return unless closing || @scanner.skip(/[ \t]+/)
       end
+    end
+
+    def attribute_error_offset
+      return @scanner.pos unless @scanner.eos?
+
+      @source.text.byteindex(/(?<![\r\n])[\r\n]+\z/) || @scanner.pos
     end
 
     def attribute(name, closing)
@@ -243,11 +265,16 @@ module Slimi
       location(start)
     end
 
+    def last_attribute_line_start
+      last = @source.text.byterindex(/[^\r\n]/)
+      @source.line_starts.reverse_each.find { |offset| offset <= last }
+    end
+
     def string
       start = @scanner.pos
       quote = @scanner.getch
       parts = fragments(quote:, limit: @source.text.bytesize)
-      error('Unclosed attribute string') unless @scanner.skip(quote)
+      error('Unclosed attribute string', last_attribute_line_start) unless @scanner.skip(quote)
       parts ? InterpolatedStringNode.new(location(start), parts) : StringNode.new(location(start))
     end
 
