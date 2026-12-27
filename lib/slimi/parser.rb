@@ -105,8 +105,19 @@ module Slimi
         first += @source.text.byteslice(first, 2) == "\r\n" ? 2 : 1
       end
       content = location(first, last)
-      child = name == 'ruby' ? EmbeddedRubyNode.new(content) : TextNode.new(content)
+      child = embedded_body(name, content)
       EmbeddedNode.new(header, [child], name:, name_location: location(start, start + name.bytesize))
+    end
+
+    def embedded_body(name, content)
+      case name
+      when 'javascript'
+        text_node(content)
+      when 'ruby'
+        EmbeddedRubyNode.new(content)
+      else
+        TextNode.new(content)
+      end
     end
 
     def nested_body
@@ -240,13 +251,15 @@ module Slimi
     def text(operator = nil)
       @scanner.skip(' ') if operator
       first = @scanner.pos
-      last = @scanner.scan_block
+      text_node(location(first, @scanner.scan_block), operator)
+    end
+
+    def text_node(content_location, operator = nil)
       resume = @scanner.pos
-      @scanner.pos = first
-      parts = fragments(limit: last)
+      @scanner.pos = content_location.start_byte_offset
+      parts = fragments(limit: content_location.end_byte_offset)
       @scanner.pos = resume
-      content_location = location(first, last)
-      span = operator ? location(operator.start_byte_offset, last) : content_location
+      span = operator ? location(operator.start_byte_offset, content_location.end_byte_offset) : content_location
       if parts
         InterpolatedTextNode.new(span, parts, content_location:, operator_location: operator)
       else

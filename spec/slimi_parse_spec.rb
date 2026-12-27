@@ -152,6 +152,18 @@ RSpec.describe Slimi, '.parse' do
     expect(tag.body.first.content_location.slice).to eq("  Hello\r\n    world")
   end
 
+  it 'preserves Ruby expressions and their byte ranges in JavaScript' do
+    document = parse(<<~'SLIM')
+      javascript:
+        alert(#{name})
+        alert("日本\#{literal}#{{value}}")
+      = tail
+    SLIM
+    nodes = document.each_descendant(type: Slimi::RubyNode).to_a
+    expect(nodes.map(&:ruby_source)).to eq(%w[name value tail])
+    expect(nodes.map { |node| node.content_location.start_byte_offset...node.content_location.end_byte_offset }).to eq([22...26, 58...63, 70...74])
+  end
+
   it 'distinguishes a blank embedded block from its next sibling' do
     expect(parse("ruby:\np Next").body.map(&:slice)).to eq(['ruby:', 'p'])
   end
