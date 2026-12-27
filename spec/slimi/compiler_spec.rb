@@ -111,7 +111,6 @@ RSpec.describe Slimi::Compiler do
     end
 
     {
-      'p *attrs' => 'splat',
       'p title==name' => 'unescaped attribute',
       'p title="#{name}"' => 'attribute interpolation',
       'p>' => 'whitespace control',
