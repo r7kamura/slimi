@@ -8,7 +8,11 @@ RSpec.describe Slimi::Compiler do
     [
       "- cond=nil\noption selected=nil Text\noption selected=cond Text2\n",
       '- value = nil',
-      "- value = '<&>'\np title=value = value"
+      "- value = '<&>'\np title=value = value",
+      "- value = '_slimi_buffer'\np= value",
+      "- value = \"_slimi_attributes\"\np= value",
+      "- value = :_slimi_buffer\np= value",
+      "- a = (b = 1)\np= a"
     ].each do |source|
       it "matches Slim for #{source.inspect}" do
         expect(eval(described_class.new.call(source))).to eq(Slim::Template.new { source }.render)
@@ -46,7 +50,15 @@ RSpec.describe Slimi::Compiler do
       '- value = other = 1',
       '- value == 1',
       '- value =~ /a/',
-      '- value, other = pair'
+      '- value, other = pair',
+      "- a = (_slimi_buffer = 'oops')\np= a",
+      '- a = (_slimi_attributes = {})',
+      '- a = [_slimi_buffer = 1]',
+      '- a = {x: (_slimi_buffer = 1)}',
+      '- a = foo(_slimi_buffer = 1)',
+      '- a = (_slimi_buffer += 1)',
+      '- a = (_slimi_buffer, b = 1, 2)',
+      '- a = "#{_slimi_buffer = 1}"'
     ].each do |source|
       it "rejects #{source.inspect} during compilation" do
         expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /control statement at line 1/)
