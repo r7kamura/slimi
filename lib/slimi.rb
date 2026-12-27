@@ -20,6 +20,7 @@ module Slimi
   autoload :InterpolatedStringNode, 'slimi/interpolated_string_node'
   autoload :InterpolatedTextNode, 'slimi/interpolated_text_node'
   autoload :InterpolationNode, 'slimi/interpolation_node'
+  autoload :LegacyParser, 'slimi/legacy_parser'
   autoload :Location, 'slimi/location'
   autoload :Node, 'slimi/node'
   autoload :OutputNode, 'slimi/output_node'
@@ -29,6 +30,8 @@ module Slimi
   autoload :Range, 'slimi/range'
   autoload :RubyExpressionNode, 'slimi/ruby_expression_node'
   autoload :RubyNode, 'slimi/ruby_node'
+  autoload :RubyScanner, 'slimi/ruby_scanner'
+  autoload :Scanner, 'slimi/scanner'
   autoload :ScriptNode, 'slimi/script_node'
   autoload :ShorthandAttributeNode, 'slimi/shorthand_attribute_node'
   autoload :SlimCommentNode, 'slimi/slim_comment_node'
@@ -37,6 +40,10 @@ module Slimi
   autoload :StringNode, 'slimi/string_node'
   autoload :TagNode, 'slimi/tag_node'
   autoload :TextNode, 'slimi/text_node'
+
+  def self.parse(text, **)
+    Parser.new(text, **).parse
+  end
 end
 
 require_relative 'slimi/railtie' if defined?(Rails)

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Slimi::Parser do
+RSpec.describe Slimi::LegacyParser do
   describe '#call' do
     subject do
       parser.call(source)

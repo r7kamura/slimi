@@ -15,7 +15,7 @@ module Slimi
       sort_attrs: true
     )
 
-    use Parser
+    use LegacyParser
     use Filters::Comment
     use Filters::Embedded
     use Filters::Interpolation
