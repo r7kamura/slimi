@@ -21,7 +21,7 @@ RSpec.describe 'Slim' do
   end
 
   examples.each do |title, blocks|
-    context title do
+    context title.sub('slim_specification.md', 'slim_consecutive_conditions.md') do
       let(:slim) do
         blocks.fetch('Slim')
       end
