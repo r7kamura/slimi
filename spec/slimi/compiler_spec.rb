@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require 'slim'
+require 'slimi/compiler'
+
+RSpec.describe Slimi::Compiler do
+  describe '#call' do
+    [
+      '',
+      'p',
+      'br',
+      '#main.note Hi',
+      '.first.second',
+      'p title="Hi" id="greeting" Hello',
+      'a href=name title="Read" Go',
+      %q(p title="<A & B>'" data-text='"'),
+      'input value=name',
+      'p title=nil',
+      'p title=false',
+      'input disabled=true',
+      "p\n  | Read\n  a<> href=name here\n  | today",
+      'custom-element/',
+      "section\n  h1 Title\n  p Hello\nfooter",
+      'p: strong Hello',
+      '| <b>literal</b>',
+      "| first\n| second",
+      "' first\n| second",
+      'p Hello #{name}!',
+      'p #{name} #{name.size}',
+      'p \#{name}',
+      '| #{ { key: name }.fetch(:key) }',
+      '= name',
+      'p= name',
+      "p= name\np== name",
+      '== name',
+      "- if true\n  p yes\n/ comment\n- else\n  p no",
+      "- if false\n  p yes\n/ comment\n- else\n  p no",
+      '= nil',
+      '= false',
+      '= 1 + 2',
+      "- if true\n  p yes\n- else\n  p no",
+      "- if false\n  p no\n- else\n  p yes",
+      "- if false\n  p no\n- elsif true\n  p= name\n- else\n  p no",
+      "- unless false\n  p yes\n- else\n  p no",
+      "- if false\n  = raise\np after",
+      "div\n  - if true\n    - if false\n      p no\n    - else\n      p yes\n  p after"
+    ].each do |source|
+      it "matches Slim and the legacy engine for #{source.inspect}" do
+        name = %q(<A & B>"')
+        expected = Slim::Template.new { source }.render(self, name:)
+        expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
+        expect(eval(described_class.new.call(source), binding)).to eq(expected)
+      end
+    end
+
+    it 'sorts attributes by default and preserves source order when requested' do
+      compiler = described_class.new
+      source = 'p title="Hi" id="greeting" Hello'
+      expect(eval(compiler.call(source, sort_attrs: false))).to eq('<p title="Hi" id="greeting">Hello</p>')
+      expect(eval(compiler.call(source))).to eq('<p id="greeting" title="Hi">Hello</p>')
+    end
+
+    {
+      'p *attrs' => 'splat',
+      'p title==name' => 'unescaped attribute',
+      'p title="#{name}"' => 'attribute interpolation',
+      'p>' => 'whitespace control',
+      '=> name' => 'whitespace control',
+      'p #{{name}}' => 'unescaped output',
+      "= helper do\n  p Hello" => 'output block',
+      "- items.each do |item|\n  p= item" => 'control statement',
+      "- else\n  p orphan" => 'control statement',
+      "p hi\n  there" => 'multiline text',
+      'doctype html' => 'DoctypeNode',
+      "javascript:\n  alert(1)" => 'EmbeddedNode'
+    }.each do |source, feature|
+      it "rejects #{source.inspect} during compilation" do
+        expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /#{feature} at line 1/)
+      end
+    end
+
+    it 'reports the first parser error' do
+      source = 'p #{'
+      expect { described_class.new.call(source) }.to raise_error(Slimi::TemplateError) do |error|
+        expect(error.diagnostic.message).to eq(Slimi.parse(source).errors.first.message)
+        expect(error.line_number).to eq(1)
+      end
+    end
+  end
+end
