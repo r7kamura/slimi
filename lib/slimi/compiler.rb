@@ -72,10 +72,16 @@ module Slimi
     end
 
     def reserved_local_write?(node)
-      return reserved_local_var_field?(node[1]) if %i[assign opassign].include?(node[0])
-      return reserved_local_in_targets?(node[1]) if node[0] == :massign
-
-      false
+      case node[0]
+      when :assign, :opassign
+        reserved_local_var_field?(node[1])
+      when :for, :in, :massign
+        reserved_local_in_targets?(node[1])
+      when :rescue
+        reserved_local_var_field?(node[2])
+      else
+        false
+      end
     end
 
     def reserved_local_var_field?(node)

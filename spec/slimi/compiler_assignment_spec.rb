@@ -12,7 +12,11 @@ RSpec.describe Slimi::Compiler do
       "- value = '_slimi_buffer'\np= value",
       "- value = \"_slimi_attributes\"\np= value",
       "- value = :_slimi_buffer\np= value",
-      "- a = (b = 1)\np= a"
+      "- a = (b = 1)\np= a",
+      "- a = ('oops' in b)\np= a",
+      "- a = (1 in Integer)\np= a",
+      "- a = (for b in ['oops']; b; end)\np= a",
+      "- a = (begin; raise 'oops'; rescue => e; e.message; end)\np= a"
     ].each do |source|
       it "matches Slim for #{source.inspect}" do
         expect(eval(described_class.new.call(source))).to eq(Slim::Template.new { source }.render)
@@ -58,7 +62,19 @@ RSpec.describe Slimi::Compiler do
       '- a = foo(_slimi_buffer = 1)',
       '- a = (_slimi_buffer += 1)',
       '- a = (_slimi_buffer, b = 1, 2)',
-      '- a = "#{_slimi_buffer = 1}"'
+      '- a = "#{_slimi_buffer = 1}"',
+      "- a = ('oops' in _slimi_buffer)\np= a",
+      "- a = (['oops'] in [_slimi_buffer])",
+      "- a = ({x: 'oops'} in {x: _slimi_buffer})",
+      "- a = ('oops' in String => _slimi_buffer)",
+      "- a = ('oops' in _slimi_attributes)",
+      "- a = (for _slimi_buffer in ['oops']; end)\np= a",
+      '- a = (for _slimi_attributes in [{}]; end)',
+      "- a = (for a, _slimi_buffer in [[1, 'oops']]; end)",
+      '- a = (for *_slimi_buffer in [[1]]; end)',
+      "- a = (begin; raise 'oops'; rescue => _slimi_buffer; end)",
+      '- a = (begin; 1; rescue StandardError => _slimi_attributes; end)',
+      '- a = (case 1; in _slimi_buffer; true; end)'
     ].each do |source|
       it "rejects #{source.inspect} during compilation" do
         expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /control statement at line 1/)
