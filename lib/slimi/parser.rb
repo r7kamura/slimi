@@ -209,7 +209,7 @@ module Slimi
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
           attributes << attribute(name, closing)
         elsif closing
-          error("Expected attribute or #{closing}")
+          error("Expected attribute or #{closing}", attribute_error_offset)
         else
           @scanner.pos = previous
           return
@@ -217,6 +217,12 @@ module Slimi
         previous = @scanner.pos
         return unless closing || @scanner.skip(/[ \t]+/)
       end
+    end
+
+    def attribute_error_offset
+      return @scanner.pos unless @scanner.eos?
+
+      @source.text.byteindex(/(?<![\r\n])[\r\n]+\z/) || @scanner.pos
     end
 
     def attribute(name, closing)
