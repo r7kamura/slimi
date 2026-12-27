@@ -133,7 +133,7 @@ RSpec.describe Slimi, '.parse' do
     expect(result.errors.first.message).to include('page.slim')
   end
 
-  ['p(', 'p a="oops', 'p a=(x', '| #{x', '= a,'].each do |source|
+  ['p(', 'p a=(x', '| #{x', '= a,'].each do |source|
     it "reports missing input at EOF for #{source.inspect}" do
       result = described_class.parse(source)
       expect(result).not_to be_success

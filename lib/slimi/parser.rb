@@ -246,11 +246,16 @@ module Slimi
       location(start)
     end
 
+    def last_attribute_line_start
+      last = @source.text.byterindex(/[^\r\n]/)
+      @source.line_starts.reverse_each.find { |offset| offset <= last }
+    end
+
     def string
       start = @scanner.pos
       quote = @scanner.getch
       parts = fragments(quote:, limit: @source.text.bytesize)
-      error('Unclosed attribute string') unless @scanner.skip(quote)
+      error('Unclosed attribute string', last_attribute_line_start) unless @scanner.skip(quote)
       parts ? InterpolatedStringNode.new(location(start), parts) : StringNode.new(location(start))
     end
 
