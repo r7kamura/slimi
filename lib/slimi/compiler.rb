@@ -100,13 +100,24 @@ module Slimi
       unsupported(node, 'whitespace control') if whitespace && whitespace != '<>'
 
       @generator.text(' ') if whitespace
-      @generator.text("<#{node.name}")
-      visit_attributes(node.attributes)
-      visit_tag_body(node)
+      if node.implicit? && node.attributes.first.is_a?(SplatNode)
+        visit_dynamic_tag(node)
+      else
+        @generator.text("<#{node.name}")
+        visit_attributes(node.attributes)
+        visit_tag_body(node) { @generator.text("</#{node.name}>") }
+      end
       @generator.text(' ') if whitespace
     end
 
-    def visit_tag_body(node)
+    def visit_dynamic_tag(node)
+      name = @generator.open_dynamic_tag(node.name, sort_attrs: @sort_attrs) do
+        node.attributes.each { |attribute| visit_splat_attribute(attribute) }
+      end
+      visit_tag_body(node) { @generator.close_dynamic_tag(name) }
+    end
+
+    def visit_tag_body(node, &)
       if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
         @generator.text(' />')
         return
@@ -115,10 +126,10 @@ module Slimi
       @generator.text('>')
       first = node.body.first
       if first.is_a?(OutputNode) && first.location.start_line == node.location.end_line
-        visit_output(first) { @generator.text("</#{node.name}>") }
+        visit_output(first, &)
       else
         visit_body(node.body)
-        @generator.text("</#{node.name}>")
+        yield
       end
     end
 

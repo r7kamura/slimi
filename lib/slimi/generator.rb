@@ -135,6 +135,28 @@ module Slimi
 
     def initialize
       @source = +"_slimi_buffer = +''\n"
+      @tag_index = 0
+    end
+
+    class DynamicTagAttributes < SplatAttributes
+      def extract_tag(default_tag)
+        tag = @attributes.delete('tag').to_s
+        tag.empty? ? default_tag : tag
+      end
+    end
+
+    def open_dynamic_tag(default_tag, sort_attrs:)
+      @tag_index += 1
+      name = "_slimi_tag_#{@tag_index}"
+      code('_slimi_attributes = ::Slimi::Generator::DynamicTagAttributes.new')
+      yield
+      code("#{name} = _slimi_attributes.extract_tag(#{default_tag.dump})")
+      code("_slimi_buffer << '<' << #{name} << _slimi_attributes.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      name
+    end
+
+    def close_dynamic_tag(name)
+      code("_slimi_buffer << '</' << #{name} << '>'")
     end
 
     def code(source)
