@@ -8,7 +8,7 @@ module Slimi
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
     ATTRIBUTE = %r{[^\s"'<>/=()\[\]{}]+}
 
-    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, filename: nil, file: nil)
+    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', filename: nil, file: nil)
       @source = Source.new(text)
       @scanner = Scanner.new(@source.text)
       @ruby = RubyScanner.new(@scanner, code_attr_delims || {})
@@ -22,8 +22,9 @@ module Slimi
                           %r{[^\s"'<>/=#{::Regexp.escape(@delimiters.flatten.join)}]+}
                         end
       @shortcuts = shortcut || {}
-      raise ::ArgumentError, 'empty marker' if @shortcuts.key?('') || @delimiters.key?('')
+      raise ::ArgumentError, 'empty marker' if splat_prefix.empty? || @shortcuts.key?('') || @delimiters.key?('')
 
+      @splat = splat_prefix == '*' ? SPLAT : /#{::Regexp.escape(splat_prefix)}(?=\S)/
       @marker = @shortcuts.equal?(SHORTCUTS) ? /[.#]/ : ::Regexp.union(@shortcuts.keys.sort_by { |key| -key.size })
     end
 
@@ -124,7 +125,7 @@ module Slimi
         previous = @scanner.pos
         parse_attributes(attributes, terminator: /:(?=\s|\z)/)
         break if @scanner.pos == previous
-        break unless @scanner.match?(/[ \t]+(?:#{@attribute_name}|#{@opening.source}|\*)/)
+        break unless @scanner.match?(/[ \t]+(?:#{@attribute_name}|#{@opening.source}|#{@splat.source})/)
       end
     end
 
@@ -174,7 +175,7 @@ module Slimi
       marker = @scanner.check(@marker)
       if marker
         name = @shortcuts.fetch(marker)[:tag]&.dup || @default_tag
-      elsif @scanner.match?(SPLAT)
+      elsif @scanner.match?(@splat)
         name = @default_tag
       else
         name_location = token(TAG) || error('Unknown line indicator', error_class: Errors::UnknownLineIndicatorError)
@@ -211,15 +212,25 @@ module Slimi
       start = @scanner.pos
       while (marker = @scanner.scan(@marker))
         definition = @shortcuts.fetch(marker)
-        if definition[:attr]
-          value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)+}) || error('Expected shorthand value')
-          Array(definition[:attr]).each do |name|
-            attributes << ShorthandAttributeNode.new(location(start), name: name.to_s.dup, value:)
-          end
+        each_shortcut_attribute(definition) do |name, content|
+          attributes << ShorthandAttributeNode.new(location(start), name: name.to_s.dup, value: content.to_s.dup)
         end
         start = @scanner.pos
       end
       attributes
+    end
+
+    def each_shortcut_attribute(definition, &)
+      attribute = definition[:attr]
+      if attribute
+        value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)+}) || error('Expected shorthand value')
+        if attribute.is_a?(::Proc)
+          attribute.call(value).each(&)
+        else
+          Array(attribute).each { |name| yield name, value }
+        end
+      end
+      definition[:additional_attrs]&.each(&)
     end
 
     def parse_attributes(attributes, terminator: nil)
@@ -232,7 +243,7 @@ module Slimi
         return if closing && @scanner.skip(closing)
 
         start = @scanner.pos
-        if (operator = token(SPLAT))
+        if (operator = token(@splat))
           expression = ruby_value(closing || terminator)
           attributes << SplatNode.new(location(start), operator_location: operator, content_location: expression)
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))

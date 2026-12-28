@@ -15,7 +15,7 @@ module Slimi
     include Markup
     include Tags
 
-    PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename shortcut].freeze
+    PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename shortcut splat_prefix].freeze
     VOID_ELEMENTS = %w[area base br col embed hr img input keygen link menuitem meta param source track wbr].freeze
 
     def initialize(options = {}, generator_class: Generator)
