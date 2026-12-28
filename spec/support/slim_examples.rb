@@ -14,6 +14,8 @@ class SlimExamples
     'Parse errors' => 'text',
     'Ruby ranges' => 'json',
     'Slim' => 'slim',
+    'Slim (JSON)' => 'json',
+    'Slim 5.2.2 HTML (JSON)' => 'json',
     'Syntax tree' => 'text'
   }.freeze
 
@@ -49,7 +51,7 @@ class SlimExamples
   end
 
   def read_section(label)
-    if label == 'Slim'
+    if ['Slim', 'Slim (JSON)'].include?(label)
       raise "Missing example heading at line #{@input.lineno}" unless @heading
       raise "Missing separator before Slim at line #{@input.lineno}" if @blocks
 
@@ -59,7 +61,9 @@ class SlimExamples
     raise "Missing Slim before #{label} at line #{@input.lineno}" unless @blocks
     raise "Duplicate #{label} in #{@title}" if @blocks.key?(label)
 
-    @blocks[label] = read_block(label)
+    content = read_block(label)
+    content = ::JSON.parse(content) if label.end_with?(' (JSON)')
+    @blocks[label == 'Slim (JSON)' ? 'Slim' : label] = content
   end
 
   def read_block(label)

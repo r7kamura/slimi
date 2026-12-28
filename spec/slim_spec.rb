@@ -43,8 +43,10 @@ RSpec.describe 'Slim' do
   examples = SlimExamples.new(markdown, path:).read
 
   it 'reads all rendering, syntax tree and diagnostic examples' do
-    expect(examples.size).to eq(110)
-    expect(examples.values.count { |blocks| blocks.key?('Syntax tree') }).to eq(27)
+    expect(examples.values.count { |blocks| blocks.key?('HTML') }).to eq(107)
+    expect(examples.values.count { |blocks| blocks.key?('Slim 5.2.2 HTML (JSON)') }).to eq(1)
+    expect(examples.size).to eq(111)
+    expect(examples.values.count { |blocks| blocks.key?('Syntax tree') }).to eq(107)
     expect(examples.values.count { |blocks| blocks.key?('Parse errors') }).to eq(4)
   end
 
@@ -110,7 +112,7 @@ RSpec.describe 'Slim' do
         end
 
         let(:scope) do
-          blocks.key?('Syntax tree') ? Object.new : SlimExampleScope.new
+          SlimExampleScope.new
         end
 
         def render(engine)
@@ -121,10 +123,8 @@ RSpec.describe 'Slim' do
           expect(render(template).bytes).to eq(expected_html.bytes)
         end
 
-        unless blocks.key?('Syntax tree')
-          it 'renders the expected HTML with Slim' do
-            expect(render(Slim::Template).bytes).to eq(expected_html.bytes)
-          end
+        it 'renders the expected HTML with Slim' do
+          expect(render(Slim::Template).bytes).to eq(blocks.fetch('Slim 5.2.2 HTML (JSON)', expected_html).bytes)
         end
       end
     end
