@@ -14,13 +14,15 @@ module Slimi
         @indent = options.fetch(:indent, '  ').to_s
         @xml = options[:xml]
         @indent_tags = options.fetch(:indent_tags, INDENT_TAGS)
-        @pre_tags = options.fetch(:pre_tags, PRE_TAGS)
+        @pre_tags = @xml ? [] : options.fetch(:pre_tags, PRE_TAGS)
         @pre_pattern = ::Regexp.union(@pre_tags.map { |name| "<#{name}" })
         @depth = 0
-        @preserve = false
+        @preserve_depth = nil
       end
 
       def tag(name)
+        return '' if @preserve_depth
+
         block = @xml || @indent_tags.include?(name)
         newline = !@indent_next.nil? && (@indent_next || block)
         @indent_next = block
@@ -29,17 +31,17 @@ module Slimi
 
       def enter(name)
         @depth += 1
-        @preserve = @pre_tags.include?(name)
+        @preserve_depth = @depth if !@preserve_depth && @pre_tags.include?(name)
       end
 
       def leave(name)
+        @preserve_depth = nil if @preserve_depth == @depth
         @depth -= 1
-        @preserve = false
         tag(name)
       end
 
       def text(value)
-        return value if @preserve
+        return value if @preserve_depth
 
         newline = @indent_next
         @indent_next = false
@@ -49,7 +51,7 @@ module Slimi
       end
 
       def expression(source)
-        return source if @preserve
+        return source if @preserve_depth
 
         newline = @indent_next
         @indent_next = false

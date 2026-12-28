@@ -1,16 +1,20 @@
 # frozen_string_literal: true
 
 require 'cgi/escape'
+require 'temple'
 require 'slimi/generator/pretty'
 
 module Slimi
   class Generator
+    MERGE_ATTRS = { 'class' => ' ' }.freeze
+
     class Attributes
-      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
         @attr_quote = attr_quote
         @html = html
         @hyphen_underscore_attrs = hyphen_underscore_attrs
         @use_html_safe = use_html_safe
+        @merge_attrs = merge_attrs
         @attributes = {}
       end
 
@@ -40,7 +44,7 @@ module Slimi
       end
 
       def store(name, value, escape)
-        rendered = Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html, use_html_safe: @use_html_safe)
+        rendered = Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html, merge_attrs: @merge_attrs, use_html_safe: @use_html_safe)
         return if rendered.empty?
 
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
@@ -51,13 +55,13 @@ module Slimi
     end
 
     def self.escape(value, use_html_safe)
-      return value.to_s if use_html_safe && value.respond_to?(:html_safe?) && value.html_safe?
+      return ::Temple::Utils.escape_html_safe(value) if use_html_safe
 
       ::CGI.escapeHTML(value.to_s)
     end
 
-    def self.attribute(name, value, attr_quote: '"', escape: true, html: false, use_html_safe: false)
-      if name == 'class'
+    def self.attribute(name, value, attr_quote: '"', escape: true, html: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
+      if merge_attrs[name]
         value = value.to_s
         return '' if value.empty?
       else
@@ -69,21 +73,22 @@ module Slimi
       %( #{name}=#{attr_quote}#{escape ? escape(value, use_html_safe) : value}#{attr_quote})
     end
 
-    def self.class_names(values)
+    def self.merged_value(values, separator)
       return values.first.to_s if values.one? && !values.first.is_a?(::Array)
 
-      values.flatten.map(&:to_s).reject(&:empty?).join(' ')
+      values.flatten.map(&:to_s).reject(&:empty?).join(separator)
     end
 
     class SplatAttributes
       HYPHEN_NAMES = %w[aria data].freeze
       INVALID_ATTRIBUTE_NAME_REGEXP = %r{[\s\0"'>/=]}
 
-      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
         @attr_quote = attr_quote
         @html = html
         @hyphen_underscore_attrs = hyphen_underscore_attrs
         @use_html_safe = use_html_safe
+        @merge_attrs = merge_attrs
         @attributes = {}
       end
 
@@ -92,8 +97,8 @@ module Slimi
       end
 
       def code(name, escape, value)
-        if name == 'class'
-          merge_class(escape, value)
+        if (separator = @merge_attrs[name])
+          merge_attribute(name, escape, value, separator)
         elsif HYPHEN_NAMES.include?(name) && value.is_a?(::Hash)
           hyphen(name, escape, value)
         elsif value != false && !value.nil?
@@ -112,17 +117,9 @@ module Slimi
 
       private
 
-      def merge_class(escape, value)
-        value = value.is_a?(::Array) ? splat_class_names(value) : value.to_s
-        store('class', escape_html(escape, value)) unless value.empty?
-      end
-
-      def splat_class_names(values)
-        names = values.flatten.map(&:to_s)
-        first = names.index { |name| !name.empty? }
-        return '' unless first
-
-        names[first..(names.rindex { |name| !name.empty? })].join(' ')
+      def merge_attribute(name, escape, value, separator)
+        value = value.is_a?(::Array) ? value.join(separator) : value.to_s
+        store(name, escape_html(escape, value)) unless value.empty?
       end
 
       def hyphen(name, escape, value)
@@ -148,9 +145,9 @@ module Slimi
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if INVALID_ATTRIBUTE_NAME_REGEXP.match?(name)
 
         if @attributes.key?(name)
-          raise "Multiple #{name} attributes specified" unless name == 'class'
+          raise "Multiple #{name} attributes specified" unless @merge_attrs[name]
 
-          @attributes[name] = "#{@attributes[name]} #{value}"
+          @attributes[name] = "#{@attributes[name]}#{@merge_attrs[name]}#{value}"
         else
           @attributes[name] = value
         end
@@ -169,6 +166,7 @@ module Slimi
 
     def initialize(options = {})
       @options = options
+      @merge_attrs = options.fetch(:merge_attrs, MERGE_ATTRS)
       @attr_quote = options.fetch(:attr_quote, '"').to_s
       @pretty = Pretty.new(options) if options[:pretty]
       @html = options[:format] == :html
@@ -294,10 +292,10 @@ module Slimi
     end
 
     def literal_attribute(name, value, escape: true)
-      escape = false if @options[:disable_escape]
-      return dynamic_attribute(name, value.inspect, escape:) if @collecting_attributes
+      value = escaped_static_value(value, escape) unless value.equal?(true)
+      return dynamic_attribute(name, value.inspect, escape: false) if @collecting_attributes
 
-      text(Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html))
+      text(Generator.attribute(name, value, attr_quote: @attr_quote, escape: false, html: @html, merge_attrs: @merge_attrs))
     end
 
     def string_expression(expression, escape)
@@ -307,17 +305,13 @@ module Slimi
       @use_html_safe ? "::Slimi::Generator.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
     end
 
-    def class_expression(expression, escape)
-      string_expression("::Slimi::Generator.class_names([#{expression}\n])", escape)
-    end
-
-    def class_attribute(expressions)
-      dynamic_attribute('class', "[#{expressions.join(', ')}].reject(&:empty?).join(' ')", escape: false)
+    def merged_expression(expression, escape, separator)
+      string_expression("::Slimi::Generator.merged_value([#{expression}\n], #{separator.dump})", escape)
     end
 
     def dynamic_attribute(name, expression, escape: true)
       escape = false if @options[:disable_escape]
-      return write_attribute(name, expression, escape) unless @collecting_attributes || name == 'class' || @options[:rails]
+      return write_attribute(name, expression, escape) unless @collecting_attributes || @merge_attrs[name] || @options[:rails]
 
       arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
       return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
@@ -348,7 +342,7 @@ module Slimi
     end
 
     def escaped_static_value(value, escape)
-      escape?(escape) ? ::CGI.escapeHTML(value) : value
+      escape?(escape) ? Generator.escape(value, @use_html_safe) : value
     end
 
     def raw(expression)
@@ -404,7 +398,8 @@ module Slimi
     end
 
     def attribute_options
-      "attr_quote: #{@attr_quote.dump}, html: #{@html}, use_html_safe: #{@use_html_safe}"
+      arguments = "attr_quote: #{@attr_quote.dump}, html: #{@html}, use_html_safe: #{@use_html_safe}"
+      @merge_attrs.equal?(MERGE_ATTRS) ? arguments : "#{arguments}, merge_attrs: #{@merge_attrs.inspect}"
     end
 
     def collection_options

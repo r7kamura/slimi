@@ -42,7 +42,7 @@ module Slimi
       end
 
       def visit_tag_body(node, name = node.name)
-        if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
+        if node.self_closing? || (node.body.all?(SlimCommentNode) && autoclose?(node.name))
           @generator.text(html_format == :html ? '>' : ' />')
           return
         end
@@ -56,6 +56,10 @@ module Slimi
         end
         @generator.leave_tag(name, empty: node.body.all?(SlimCommentNode))
         yield
+      end
+
+      def autoclose?(name)
+        (@options[:format].to_s == 'xml' && !@options[:pretty]) || @options.fetch(:autoclose, VOID_ELEMENTS).include?(name)
       end
 
       def with_spaces(markers)

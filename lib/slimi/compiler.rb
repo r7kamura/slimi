@@ -24,6 +24,7 @@ module Slimi
     def initialize(options = {}, generator_class: Generator)
       @options = options
       @smart_text = SmartText.new(options) if options[:smart_text]
+      @merge_attrs = options.fetch(:merge_attrs, Generator::MERGE_ATTRS)
       @generator_class = generator_class
     end
 

@@ -30,6 +30,22 @@ RSpec.describe Slimi::RailsTemplateHandler do
     expect(result).to eq(html)
   end
 
+  context 'with scoped engine settings' do
+    let(:source) do
+      'p@empty title=unsafe Test'
+    end
+
+    it 'applies shortcuts and quoting to the streamed output' do
+      settings = { attr_quote: "'", shortcut: { '@' => { attr: 'role' } } }
+      expected = Slim::Engine.with_options(settings) { html }
+      chunks = []
+      Slimi::Engine.with_options(settings) do
+        template.render(view, locals, ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk }))
+      end
+      expect(chunks.join.b).to eq(expected.b)
+    end
+  end
+
   context 'with safe strings in attributes' do
     let(:source) do
       'p class=safe title="#{safe}#{unsafe}"'

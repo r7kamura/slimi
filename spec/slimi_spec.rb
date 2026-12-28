@@ -472,7 +472,7 @@ RSpec.describe Slimi do
         div *{ "class" => [nil, "a", ""] }
       SLIM
       <<~HTML
-        <div class="a"></div>
+        <div class=" a "></div>
       HTML
     ],
     [
