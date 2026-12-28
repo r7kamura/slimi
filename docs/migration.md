@@ -29,9 +29,11 @@ Filter on `Slimi::OutputNode` for output alone. Use `node.location` for the whol
 
 Read diagnostics before accessing the document. Both diagnostics and engine syntax errors count lines from one and character columns from zero. Remove any adjustment that subtracts one from `error.column`.
 
-`Slimi::Engine` raises `Slimi::Parser::SyntaxError`, which you can rescue as `Slimi::Errors::SlimSyntaxError` or `Slim::Parser::SyntaxError`. Rescue `Slimi::InvalidAttributeNameError` as `Slim::InvalidAttributeNameError`. Prefer rescue clauses to comparisons of class names. Loading Slimi's errors defines `Slim` and a minimal `Slim::Parser` even without the Slim gem. Require Slim explicitly if you need its implementation.
+When switching from Slim, update rescue clauses to use Slimi's classes. Loading Slimi alone leaves `::Slim` undefined.
 
-`Slimi::Errors::BaseError` and `Slimi::Errors::RenderError` are now modules. Existing rescue clauses work. Replace direct construction or subclassing with a concrete exception class.
+- Rescue `Slimi::Errors::SlimSyntaxError` for syntax errors raised by the engine, including `Slimi::Parser::SyntaxError`.
+- Rescue `Slimi::Errors::RenderError` for rendering errors such as `Slimi::InvalidAttributeNameError` and `Slimi::Errors::MultipleAttributesError`.
+- Rescue `Slimi::Errors::BaseError` for both groups. It inherits from `StandardError`. Exceptions from application code can still propagate separately.
 
 ```ruby
 require 'slimi'
@@ -50,4 +52,4 @@ end
 
 1. Update scripts that read `slimi parse`. It pretty-prints Ruby objects and the output can change. Use the Ruby API for structured input to other tools.
 2. Check the dependency constraints of lint plugins before updating the lockfile. Compare extracted Ruby ranges on templates with interpolation and multibyte text.
-3. Pass a symbol such as `format: :html`. String formats raise `ArgumentError`. Keep `Slimi::Engine.new(options).call(source)` for Ruby generation. Compare rendered HTML for your own templates, including escaping and whitespace. See the [Tilt and Rails examples](../README.md#tilt) and [known differences from Slim](slim_specification.md#known-differences).
+3. Pass a symbol such as `format: :xml`. String formats raise `ArgumentError`. Keep `Slimi::Engine.new(options).call(source)` for Ruby generation. Compare rendered HTML for your own templates, including escaping and whitespace. See the [Tilt and Rails examples](../README.md#tilt) and [known differences from Slim](slim_specification.md#known-differences).

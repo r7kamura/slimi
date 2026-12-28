@@ -6,6 +6,8 @@ We compared three engines on [eight templates](../benchmark/templates). Both Sli
 - Previous Slimi at [50b82e9](https://github.com/r7kamura/slimi/tree/50b82e92815c9f44f26e60c6c6c99d4ff70744ef)
 - Current Slimi at [f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e)
 
+Here, ?current? refers to the benchmark revision above. The [compatibility comparison](slim_specification.md#compatibility-with-slim) uses a later revision with independent exception classes.
+
 All three produced byte-identical HTML for each input with YJIT off and on.
 
 On the [three-post index](../benchmark/templates/typical.slim) with YJIT enabled, current Slimi parsed at 5.76 times Slim's throughput and compiled at 14.23 times its throughput. For applications that cache compiled templates, the relevant figure is 1.28 times the throughput for repeated rendering.

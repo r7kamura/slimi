@@ -128,12 +128,14 @@ Tilt['slimi'].new(format: :html) { 'input(disabled value=name)' }.render(Object.
 # => '<input disabled value="A&amp;B">'
 ```
 
-`Slimi::Template` accepts Tilt locals and `outvar`. The default format is XHTML. Set `format: :html` for minimized boolean attributes and HTML void tags. Set `use_html_safe: true` to trust values marked as HTML safe.
+`Slimi::Template` accepts Tilt locals and `outvar`. The default format is XHTML. Use symbols such as `format: :xml`. Strings raise `ArgumentError`. Set `format: :html` for minimized boolean attributes and HTML void tags. Set `use_html_safe: true` to trust values marked as HTML safe.
 
 ### Rails
 
 The Railtie registers a handler for `.slim` templates. It writes to the Action View output buffer and respects HTML-safe values. With Rails template annotations enabled, it wraps HTML views in filename comments.
 
 ## Compatibility
+
+Slimi targets Slim syntax, byte-for-byte output and the template positions of failures. Slimi leaves the `Slim` namespace untouched. Use Slimi's own [exception classes](docs/migration.md#handle-invalid-input) in rescue clauses.
 
 See the [Slim comparison](docs/slim_specification.md#compatibility-with-slim) for known differences, tested extensions and unverified environments. Check [migration steps](docs/migration.md) before switching an existing application.

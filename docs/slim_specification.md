@@ -10,7 +10,9 @@ Start with the [Slim guide](slim_guide.md) for a walkthrough. The [test suite](.
 
 ## Compatibility with Slim
 
-The [v1 candidate](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) was compared with Slim 5.2.2 separately from the 110 examples below. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
+Compatibility covers syntax, byte-for-byte rendered output and whether and where invalid input fails. Exception names, inheritance, rescue clauses written for Slim and message wording are outside this scope.
+
+The [v1 candidate](https://github.com/r7kamura/slimi/tree/e69018a248bfb2cca316933075b9bac853767fc7) was compared with Slim 5.2.2 separately from the 110 examples below. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
 
 | Inputs | HTML | Exceptions | Other checks |
 | --- | ---: | ---: | --- |
@@ -27,7 +29,7 @@ The 533 cases include the following integrations and extensions. A second pass w
 
 ### Known differences
 
-The default comparison found matching failure stages and template positions. Slim rescue clauses caught 28 syntax errors and one invalid attribute name. Concrete exception names, message details and internal stack frames can differ. See [error handling](migration.md#handle-invalid-input).
+The default comparison found matching failure stages and template positions. For expanded attributes the comparison uses the template frame, since internal helper frames differ. The two engines raised their own exception classes for 28 syntax errors and one invalid attribute name. See [error handling](migration.md#handle-invalid-input).
 
 All 42 CLI invocations agreed on exit status. Help and version output differed twice, traces three times and generated Ruby for compile and Rails eight times. Executing the generated code gave matching results in all 12 checks, including ERB. Compare rendered bytes if you cache generated code.
 

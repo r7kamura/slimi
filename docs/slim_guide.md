@@ -117,7 +117,7 @@ See the [specification](slim_specification.md) for exact output and [compatibili
 
 ## Output format
 
-Use a symbol for the format. XHTML is the default. HTML minimizes boolean attributes and omits the closing slash on void elements.
+Use a symbol for the format. For XML, pass `format: :xml`. A string such as `"xml"` raises `ArgumentError`. XHTML is the default. HTML minimizes boolean attributes and omits the closing slash on void elements.
 
 ```ruby
 require 'slimi'
