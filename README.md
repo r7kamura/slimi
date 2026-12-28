@@ -54,14 +54,14 @@ We compared Slimi 1.0.0 with Slim 5.2.2 using a typical Slim template on Ruby 4.
 ```text
 Throughput (higher is faster)
 
-Parse    Slim   ██▍                            1.00×
-         Slimi  ██████████▊                    4.60×
+Parse    Slim   ██                             1.00×
+         Slimi  ███████████                    4.60×
 
-Compile  Slim   ██▍                            1.00×
+Compile  Slim   ██                             1.00×
          Slimi  ████████████████████████████  11.94×
 
-Render   Slim   ██▍                            1.00×
-         Slimi  ███▌                           1.47×
+Render   Slim   ██                             1.00×
+         Slimi  ████                           1.47×
 ```
 
 Compilation includes parsing. Rendering uses precompiled templates. See [detailed benchmark results](docs/performance.md).

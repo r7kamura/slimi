@@ -14,30 +14,30 @@ Each iteration creates a parser and builds a syntax tree. Before timing, the scr
 Throughput (higher is faster)
 
 Template            YJIT Ratio
-Slim                      1.00×  █▊
+Slim                      1.00×  ██
 
-attributes          off   5.57×  █████████▉
-                    on   10.34×  ██████████████████▌
+attributes          off   5.57×  ██████████
+                    on   10.34×  ███████████████████
 
-control_flow        off   4.92×  ████████▊
-                    on    8.36×  ██████████████▉
+control_flow        off   4.92×  █████████
+                    on    8.36×  ███████████████
 
-dynamic_attributes  off   6.34×  ███████████▎
+dynamic_attributes  off   6.34×  ███████████
                     on   10.66×  ███████████████████
 
-interpolation       off   9.32×  ████████████████▋
+interpolation       off   9.32×  █████████████████
                     on   15.70×  ████████████████████████████
 
-multiline           off   6.21×  ███████████▏
-                    on   11.31×  ████████████████████▏
+multiline           off   6.21×  ███████████
+                    on   11.31×  ████████████████████
 
-static              off   8.16×  ██████████████▌
-                    on   13.86×  ████████████████████████▊
+static              off   8.16×  ███████████████
+                    on   13.86×  █████████████████████████
 
-typical             off   2.62×  ████▋
-                    on    4.60×  ████████▎
+typical             off   2.62×  █████
+                    on    4.60×  ████████
 
-whitespace          off   5.22×  █████████▍
+whitespace          off   5.22×  █████████
                     on   10.67×  ███████████████████
 ```
 
@@ -67,29 +67,29 @@ Throughput (higher is faster)
 Template            YJIT Ratio
 Slim                      1.00×  █
 
-attributes          off  10.90×  ███████████▎
+attributes          off  10.90×  ███████████
                     on   20.40×  █████████████████████
 
-control_flow        off   9.85×  ██████████▏
-                    on   16.92×  █████████████████▍
+control_flow        off   9.85×  ██████████
+                    on   16.92×  █████████████████
 
-dynamic_attributes  off  12.28×  ████████████▋
-                    on   21.68×  ██████████████████████▎
+dynamic_attributes  off  12.28×  █████████████
+                    on   21.68×  ██████████████████████
 
-interpolation       off  15.28×  ███████████████▊
+interpolation       off  15.28×  ████████████████
                     on   27.21×  ████████████████████████████
 
-multiline           off  10.86×  ███████████▏
-                    on   20.09×  ████████████████████▋
+multiline           off  10.86×  ███████████
+                    on   20.09×  █████████████████████
 
-static              off  12.55×  ████████████▉
-                    on   24.39×  █████████████████████████▏
+static              off  12.55×  █████████████
+                    on   24.39×  █████████████████████████
 
-typical             off   6.97×  ███████▏
-                    on   11.94×  ████████████▎
+typical             off   6.97×  ███████
+                    on   11.94×  ████████████
 
-whitespace          off  10.15×  ██████████▌
-                    on   19.65×  ████████████████████▎
+whitespace          off  10.15×  ███████████
+                    on   19.65×  ████████████████████
 ```
 
 <details>
@@ -118,29 +118,29 @@ Throughput (higher is faster)
 Template            YJIT Ratio
 Slim                      1.00×  ████████████
 
-attributes          off   1.20×  ██████████████▌
-                    on    1.19×  ██████████████▎
+attributes          off   1.20×  ███████████████
+                    on    1.19×  ██████████████
 
-control_flow        off   1.08×  ████████████▉
+control_flow        off   1.08×  █████████████
                     on    1.00×  ████████████
 
-dynamic_attributes  off   1.27×  ███████████████▏
-                    on    1.38×  ████████████████▌
+dynamic_attributes  off   1.27×  ███████████████
+                    on    1.38×  █████████████████
 
-interpolation       off   1.12×  █████████████▌
-                    on    1.03×  ████████████▍
+interpolation       off   1.12×  ██████████████
+                    on    1.03×  ████████████
 
-multiline           off   1.23×  ██████████████▊
-                    on    1.19×  ██████████████▎
+multiline           off   1.23×  ███████████████
+                    on    1.19×  ██████████████
 
-static              off   1.29×  ███████████████▌
-                    on    1.22×  ██████████████▋
+static              off   1.29×  ████████████████
+                    on    1.22×  ███████████████
 
-typical             off   1.30×  ███████████████▋
-                    on    1.47×  █████████████████▋
+typical             off   1.30×  ████████████████
+                    on    1.47×  ██████████████████
 
-whitespace          off   1.17×  ██████████████▏
-                    on    1.04×  ████████████▌
+whitespace          off   1.17×  ██████████████
+                    on    1.04×  █████████████
 ```
 
 <details>
