@@ -159,9 +159,10 @@ RSpec.describe Slimi::Compiler do
       expect(eval(described_class.new.call(source), binding)).to eq(expected)
     end
 
-    it 'still rejects attribute interpolation when a splat is present' do
+    it 'renders attribute interpolation when a splat is present' do
       source = 'p id="#{name}" *{a: 1}'
-      expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /attribute interpolation/)
+      name = '<a&b>'
+      expect(render_compiler(source, binding)).to eq(render_slim(source, { name: }))
     end
   end
 end

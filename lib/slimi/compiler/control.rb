@@ -52,16 +52,12 @@ module Slimi
 
       def visit_output(node)
         unsupported(node, 'output block') unless node.body.empty?
-        whitespace = node.whitespace_control_location&.slice
-        unsupported(node, 'whitespace control') if whitespace && whitespace != '>'
-
         if node.escape?
           @generator.escaped(node.ruby_source)
         else
           @generator.raw(node.ruby_source)
         end
         yield if block_given?
-        @generator.text(' ') if whitespace
       end
     end
   end
