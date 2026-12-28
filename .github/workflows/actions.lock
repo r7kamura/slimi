@@ -3,6 +3,9 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/ci.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'ruby/setup-ruby@v1.336.0'
     '.github/workflows/release-request.yml':
         - 'actions/checkout@v7.0.1'
         - 'r7kamura/release-request@v1.0.0'
@@ -12,9 +15,6 @@ workflows:
         - 'r7kamura/version-release@v0.2.0'
         - 'ruby/setup-ruby@v1.336.0'
         - 'rubygems/release-gem@v1.5.0'
-    '.github/workflows/test.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'ruby/setup-ruby@v1.336.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
