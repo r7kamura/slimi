@@ -28,7 +28,22 @@ RSpec.describe Slimi::RailsTemplateHandler do
     Slim::Template.new(use_html_safe: true) { source }.render(view, locals)
   end
 
+  context 'with interpolated Markdown' do
+    let(:source) do
+      'markdown: #{unsafe} #{safe} #{{unsafe}}'
+    end
+
+    let(:locals) do
+      { safe: '<em>B</em>'.html_safe, unsafe: '<b>A</b>' }
+    end
+
+    it 'appends converted HTML once and respects safe strings' do
+      expect(template.render(view, locals)).to eq("<p>&lt;b&gt;A&lt;/b&gt; <em>B</em> <b>A</b></p>\n")
+    end
+  end
+
   [
+    [['markdown:', '  #{unknown_name}', '  #{safe}'].join("\n"), NameError, 2],
     ['= unknown_name', NameError, 1],
     ["div\n  p = unknown_name", NameError, 2],
     ["p ok\np= raise('oops')", RuntimeError, 2],

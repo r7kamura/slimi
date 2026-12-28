@@ -27,6 +27,7 @@ module Slimi
   autoload :InterpolationNode, 'slimi/interpolation_node'
   autoload :InvalidAttributeNameError, 'slimi/errors'
   autoload :Location, 'slimi/location'
+  autoload :MarkdownOptions, 'slimi/markdown_options'
   autoload :MarkupCompiler, 'slimi/markup_compiler'
   autoload :Node, 'slimi/node'
   autoload :OutputNode, 'slimi/output_node'

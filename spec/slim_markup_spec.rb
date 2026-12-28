@@ -94,6 +94,51 @@ RSpec.describe 'Slim' do
     expect(template.render(Object.new, name: 'Alice')).to eq("<h1>Alice</h1>\n")
   end
 
+  it 'rejects custom option objects without using their inspection as Ruby' do
+    value = Object.new
+    allow(value).to receive(:inspect).and_return('nil')
+    expect { Slimi.compile('markdown: #{name}', markdown: { nested: [value] }) }
+      .to raise_error(Slimi::Errors::CompileError, /markdown option.*Object/)
+    expect(value).not_to have_received(:inspect)
+  end
+
+  it 'rejects circular Markdown options' do
+    options = {}
+    options[:nested] = options
+    expect { Slimi.compile('markdown: #{name}', markdown: options) }
+      .to raise_error(Slimi::Errors::CompileError, /Circular markdown option/)
+  end
+
+  it 'passes nested settings as data even with a custom inspection' do
+    options = { auto_id_prefix: 'section-#{unused}-', syntax_highlighter_opts: { css_class: 'code' } }
+    allow(options).to receive(:inspect).and_return('nil')
+    template = slimi_template.new(markdown: options) { 'markdown: # #{name}' }
+    expect(template.render(Object.new, name: 'Alice')).to include('id="section-#{unused}-alice"')
+  end
+
+  it 'preserves relative indentation, escaped interpolation and source ranges' do
+    allow(Tilt).to receive(:[]).with(:markdown).and_return(Tilt::PlainTemplate)
+    source = ['markdown:', '  前#{items.shift}', '', '      #{{items.shift}}\\#{literal}'].join("\r\n")
+    items = %w[<a> <b> C]
+    expect(slimi_template.new { source }.render(Object.new, items: items)).to eq("前&lt;a&gt;\n\n    <b>\#{literal}")
+    expect(items).to eq(['C'])
+    locations = Slimi.parse(source).document.each_descendant(type: Slimi::InterpolationNode).map(&:content_location)
+    expect(locations.map(&:start_line)).to eq([2, 4])
+    expect(locations.map(&:slice)).to eq(['items.shift', 'items.shift'])
+  end
+
+  it 'reports the first failing expression on its own line in Tilt' do
+    template = slimi_template.new('show.slim') { ['markdown:', '  #{unknown}', '', '  #{other}'].join("\n") }
+    expect { template.render }.to raise_error(NameError) do |error|
+      expect(error.backtrace.first).to start_with('show.slim:2:')
+    end
+  end
+
+  it 'leaves URL policy to the caller even for escaped interpolation' do
+    template = slimi_template.new { 'markdown: #{value}' }
+    expect(template.render(Object.new, value: '[link](javascript:example)')).to include('href="javascript:example"')
+  end
+
   it 'converts static Markdown only once during compilation' do
     allow(Tilt).to receive(:[]).with(:markdown).and_call_original
     template = slimi_template.new { 'markdown: Hello Alice' }

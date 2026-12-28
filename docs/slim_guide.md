@@ -989,11 +989,11 @@ Second</pre>
 
 Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Install Tilt and a converter for each engine you use. A missing converter raises `Slimi::Errors::CompileError` when conversion runs.
 
-With kramdown, `markdown: # Hello #{name}` produces a heading with ID `hello-alice` for `Alice`. Both `#{name}` and `#{{name}}` supply Markdown source. For example, `**Alice**` becomes strong text. Links and blank lines can introduce links and new paragraphs. Review existing fragment links and any values you expected to display literally when migrating from Slim 5.2.2 or earlier Slimi behavior.
+Slimi converts static Markdown during compilation and interpolated Markdown on each render. With kramdown, `markdown: # Hello #{name}` produces a heading with ID `hello-alice` for `Alice`. Both `#{name}` and `#{{name}}` supply Markdown source. For example, `**Alice**` becomes strong text. Links and blank lines can introduce links and new paragraphs. Review existing fragment links and any values you expected to display literally when migrating from Slim 5.2.2 or earlier Slimi behavior.
 
-By default, Slimi HTML-escapes `#{value}` before conversion. Raw `#{{value}}` skips this step. With kramdown, `<b>A</b>` displays as text in the first case and renders in bold in the second. The converter can normalize entities, including turning escaped quotes back into quotes in text, and can complete unclosed HTML tags.
+By default, Slimi HTML-escapes `#{value}` before conversion. Raw `#{{value}}` and `disable_escape: true` skip this step. The Rails handler also trusts HTML-safe values. For Slimi templates rendered through Tilt, set `use_html_safe: true` to enable that behavior. With kramdown, `<b>A</b>` displays as text with default escaping and renders in bold with raw interpolation. The converter can normalize entities, including turning escaped quotes back into quotes in text, and can complete unclosed HTML tags.
 
-Only interpolate trusted Markdown. HTML escaping does not restrict Markdown syntax, validate link destinations or sanitize the resulting HTML. Keep untrusted plain text outside the block in an escaped Slim expression. If accepting user Markdown, sanitize the converted HTML with an appropriate element, attribute and URL policy before displaying it.
+Only interpolate trusted Markdown. For example, kramdown 2.6.1 turns `[link](javascript:example)` into a link with a `javascript:` URL even through ordinary interpolation. Rails appends the converted HTML directly to its output buffer. HTML escaping does not restrict Markdown syntax, validate link destinations or sanitize the resulting HTML. Keep untrusted plain text outside the block in an escaped Slim expression. If accepting user Markdown, sanitize the converted HTML with an appropriate element, attribute and URL policy before displaying it.
 
 ### 7.1 Ruby
 

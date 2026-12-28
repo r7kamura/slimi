@@ -105,6 +105,10 @@ module Slimi
       append(interpolation_expression(expression, true))
     end
 
+    def markdown_buffer
+      "#{@prefix}markdown"
+    end
+
     def interpolation_expression(expression, escape)
       value = "(#{terminated_expression(expression)})"
       return "#{value}.to_s" unless escape?(escape)

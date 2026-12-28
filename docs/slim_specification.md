@@ -3243,9 +3243,11 @@ The `enable_engines`, `disable_engines` and `js_wrapper` options affect embedded
 
 Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Conversion requires Tilt and the corresponding converter. Missing dependencies raise `Slimi::Errors::CompileError` at conversion time.
 
-Slimi converts static Markdown at compile time. For interpolated Markdown, each render evaluates expressions once in source order, joins their values with the literal text and passes the complete source to Tilt with the `markdown` options. Use trusted configuration whose Ruby inspection produces literal option values. The converter receives no interpolation placeholders.
+Slimi converts static Markdown at compile time. For interpolated Markdown, each render evaluates expressions once in source order, joins their values with the literal text and passes the complete source to Tilt with the `markdown` options. The converter receives no interpolation placeholders.
 
-Ordinary interpolation applies HTML escaping before conversion, respecting `disable_escape` and `use_html_safe`. Raw interpolation skips escaping. Slimi inserts the converter's HTML directly. Markdown syntax in either form can change the document structure and link targets.
+For interpolated Markdown, supply a plain `markdown` hash. Slimi copies entries into the compiled template by value. Supported keys and values include strings, symbols, integers, finite floats, booleans, `nil`, regular expressions, encodings, arrays and hashes of these types. Hash defaults and subclass behavior are not preserved. Cycles and unsupported values such as callbacks raise `Slimi::Errors::CompileError` during compilation. Static Markdown passes options directly to the converter.
+
+Ordinary interpolation applies HTML escaping before conversion, respecting `disable_escape` and `use_html_safe`. Raw interpolation skips escaping. Slimi inserts the converter's HTML directly. Markdown syntax in either form can change the document structure and link targets. The Rails handler enables `use_html_safe` and appends converter output with `safe_concat`. Tilt templates default to `use_html_safe: false`. Neither integration sanitizes HTML or checks URL schemes. Interpolate only trusted Markdown.
 
 Slimi wraps CoffeeScript output in `script` and Sass and SCSS output in `style`.
 

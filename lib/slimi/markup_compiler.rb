@@ -181,27 +181,60 @@ module Slimi
     end
 
     def visit_interpolated_markdown(node, inline:)
-      expressions = []
-      marker = interpolation_marker(node.content_location.slice, converted: false)
-      text = normalized_verbatim_text(node, marker, expressions, inline:)
-      fragments = verbatim_fragments(text, marker, expressions.size)
-      source = fragments.map.with_index do |fragment, index|
-        next fragment.dump if index.even?
-
-        part = expressions.fetch(fragment.to_i - 1)
-        @generator.interpolation_expression(@expression.call(part), part.escape?)
+      buffer = @generator.markdown_buffer
+      @generator.ruby("#{buffer} = +''")
+      markdown_lines(node, inline:).each_with_index do |line, index|
+        @generator.ruby("#{buffer} << \"\\n\"") unless index.zero?
+        line.each do |part|
+          @generator.ruby("#{buffer} << #{markdown_expression(part)}") unless part == ''
+        end
       end
-      @generator.raw("::Slimi::EmbeddedRenderer.new(:markdown, #{@options.slice(:markdown).inspect}).render([#{source.join(', ')}].join)")
+      settings = MarkdownOptions.new.call(@options[:markdown] || {})
+      @generator.raw("::Slimi::EmbeddedRenderer.new(:markdown, {markdown: #{settings}}).render(#{buffer})")
     end
 
-    def normalized_verbatim_text(node, marker, expressions, inline:)
-      normalize_content(verbatim_text(node, marker, expressions), inline:).gsub('\#{', '#{')
+    def markdown_expression(part)
+      return part.gsub('\#{', '#{').dump if part.is_a?(::String)
+
+      @generator.interpolation_expression(@expression.call(part), part.escape?)
+    end
+
+    def markdown_lines(node, inline:)
+      lines = [[]]
+      node.body.each do |part|
+        if part.is_a?(InterpolationNode)
+          lines.last << '' if lines.last.empty?
+          lines.last << part
+        else
+          first, *rest = part.location.slice.split(/\r\n?|\n/, -1)
+          lines.last << first if first
+          rest.each { |text| lines << [text] }
+        end
+      end
+      normalize_markdown_lines(lines, inline:)
+    end
+
+    def normalize_markdown_lines(lines, inline:)
+      lines.each { |line| line.replace(['']) if line.one? && line.first.is_a?(::String) && line.first.strip.empty? }
+      first = lines.shift if inline
+      lines.shift while !inline && lines.first == ['']
+      lines.pop while !inline && lines.last == ['']
+      base = nil
+      lines.each do |line|
+        next if line == ['']
+
+        width = indent_width(line.first)
+        base ||= width
+        line[0] = (' ' * [width - base, 0].max) + line.first.sub(/\A[ \t]+/, '')
+      end
+      first ? lines.unshift(first) : lines
     end
 
     def visit_verbatim_text(node, inline:)
       expressions = []
       marker = interpolation_marker(node.content_location.slice, converted: block_given?) if node.is_a?(InterpolatedTextNode)
-      text = normalized_verbatim_text(node, marker, expressions, inline:)
+      text = verbatim_text(node, marker, expressions)
+      text = normalize_content(text, inline:).gsub('\#{', '#{')
       text = yield text if block_given?
       verbatim_fragments(text, marker, expressions.size).each_slice(2) do |fragment, index|
         @generator.content(fragment) if block_given? || !fragment.empty?
