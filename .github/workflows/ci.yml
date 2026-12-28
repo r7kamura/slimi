@@ -1,15 +1,15 @@
-name: test
+name: CI
 
 on:
+  pull_request:
   push:
     branches:
       - main
-  pull_request:
+      - v1
 
 jobs:
-  build:
+  rspec:
     runs-on: ubuntu-latest
-    name: Ruby ${{ matrix.ruby }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,4 +24,14 @@ jobs:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
     - run: ruby --disable-gems -Ilib spec/support/standalone.rb
-    - run: bundle exec rake
+    - run: bundle exec rake spec
+
+  rubocop:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - uses: ruby/setup-ruby@v1.336.0
+      with:
+        ruby-version: ruby
+        bundler-cache: true
+    - run: bundle exec rubocop
