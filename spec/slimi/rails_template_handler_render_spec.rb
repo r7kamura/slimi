@@ -28,6 +28,63 @@ RSpec.describe Slimi::RailsTemplateHandler do
     Slim::Template.new(use_html_safe: true) { source }.render(view, locals)
   end
 
+  [
+    ['= unknown_name', NameError, 1],
+    ["div\n  p = unknown_name", NameError, 2],
+    ["p ok\np= raise('oops')", RuntimeError, 2],
+    ["p= 1\n/ note\n\n- if true\n  p= [1,\n    raise('oops')]", RuntimeError, 6],
+    ["p= 1\n- raise 'oops'", RuntimeError, 2],
+    ["p= 1\np Hello \#{safe} \#{unknown_name}", NameError, 2],
+    ["p= 1\np title=unknown_name", NameError, 2],
+    ["p= 1\nruby:\n  value = 1\n  raise value.to_s", RuntimeError, 4],
+    ["p= 1 # comment\np== unknown_name", NameError, 2]
+  ].each do |input, exception, line|
+    context "with #{input.inspect}" do
+      let(:source) do
+        input
+      end
+
+      def expect_template_error(exception, line, buffer = nil)
+        expect { template.render(view, locals, buffer) }.to raise_error(ActionView::Template::Error) do |error|
+          expect(error.cause).to be_a(exception)
+          expect(error.line_number).to eq(line.to_s)
+          expect(error.backtrace.first).to start_with("show.slim:#{line}:")
+          expect(error.cause.backtrace_locations.first.lineno).to eq(line)
+        end
+      end
+
+      it 'reports the failing template line' do
+        expect_template_error(exception, line)
+      end
+
+      it 'reports the failing template line while streaming' do
+        expect_template_error(exception, line, ActionView::StreamingBuffer.new(->(_) {}))
+      end
+    end
+  end
+
+  context 'with a heredoc in embedded Ruby' do
+    let(:source) do
+      "ruby:\n  value = <<~TEXT\n    foo\n  TEXT\np= value"
+    end
+
+    it 'preserves the newline after the terminator' do
+      expect(template.render(view, locals)).to eq("<p>foo\n</p>")
+    end
+  end
+
+  context 'with invalid Ruby' do
+    let(:source) do
+      "p ok\np= 1 +"
+    end
+
+    it 'reports a template syntax error' do
+      expect { template.render(view, locals) }.to raise_error(ActionView::SyntaxErrorInTemplate) do |error|
+        expect(error.backtrace.first).to start_with('show.slim:2:')
+      end
+    end
+  end
+
   it 'renders safe strings, escaped expressions and raw expressions like Slim' do
     result = template.render(view, locals)
     expect(result).to be_html_safe

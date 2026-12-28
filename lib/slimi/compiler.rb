@@ -113,7 +113,7 @@ module Slimi
     end
 
     def expression_for(node)
-      @generator.source_node = node if @options[:source_map]
+      @generator.source_node = node if @options[:source_map] || @options[:rails]
       source = node.ruby_source
       return source unless @options[:logic_less] && source != 'yield'
       return "#{@dictionary}.to_s" if source == 'self'

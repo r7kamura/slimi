@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'ripper'
 require 'slimi'
 
 module Slimi
@@ -15,6 +16,7 @@ module Slimi
       @html = options[:format] == :html
       @use_html_safe = options.fetch(:use_html_safe, false) == true
       @source = +''
+      @generated_line = 1 if options[:rails]
       @pending_text = +''
       @tag_index = 0
     end
@@ -62,11 +64,10 @@ module Slimi
 
     def ruby(source)
       flush_buffer
-      if @source_node && @options[:source_map]
-        @options[:source_map][@source.bytesize] = @source_node
-        @source_node = nil
-      end
-      @source << source << "\n"
+      align_source if @generated_line && @source_node
+      @options[:source_map][@source.bytesize] = @source_node if @source_node && @options[:source_map]
+      emit(source, @source_node)
+      @source_node = nil
     end
 
     def append(expression)
@@ -101,9 +102,9 @@ module Slimi
 
       expression = @pretty.expression(expression) if @pretty
       if @use_html_safe
-        append("::Slimi::AttributeRenderer.escape((#{expression}\n), true)")
+        append("::Slimi::AttributeRenderer.escape((#{terminated_expression(expression)}), true)")
       else
-        append("::CGI.escapeHTML((#{expression}\n).to_s)")
+        append("::CGI.escapeHTML((#{terminated_expression(expression)}).to_s)")
       end
     end
 
@@ -135,21 +136,21 @@ module Slimi
     end
 
     def string_expression(expression, escape)
-      value = "(#{expression}\n).to_s"
+      value = "(#{terminated_expression(expression)}).to_s"
       return value unless escape?(escape)
 
       @use_html_safe ? "::Slimi::AttributeRenderer.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
     end
 
     def merged_expression(expression, escape, separator)
-      string_expression("::Slimi::AttributeRenderer.merged_value([#{expression}\n], #{separator.dump})", escape)
+      string_expression("::Slimi::AttributeRenderer.merged_value([#{terminated_expression(expression)}], #{separator.dump})", escape)
     end
 
     def dynamic_attribute(name, expression, escape: true)
       escape = false if @options[:disable_escape]
       return write_attribute(name, expression, escape) if @output.inline_attributes? && !@collecting_attributes && !@merge_attrs[name]
 
-      arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
+      arguments = "#{name.dump}, (#{terminated_expression(expression)}), escape: #{escape}"
       return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
 
       append("::Slimi::AttributeRenderer.attribute(#{arguments}, #{attribute_options})")
@@ -170,11 +171,11 @@ module Slimi
     end
 
     def splat_code_attribute(name, escape, expression)
-      ruby("#{@attributes_name}.code(#{name.dump}, #{escape?(escape) ? 'true' : 'false'}, (#{expression}\n))")
+      ruby("#{@attributes_name}.code(#{name.dump}, #{escape?(escape) ? 'true' : 'false'}, (#{terminated_expression(expression)}))")
     end
 
     def splat_attributes(expression)
-      ruby("#{@attributes_name}.splat((#{expression}\n))")
+      ruby("#{@attributes_name}.splat((#{terminated_expression(expression)}))")
     end
 
     def escaped_static_value(value, escape)
@@ -183,10 +184,42 @@ module Slimi
 
     def raw(expression)
       expression = @pretty.expression(expression) if @pretty
-      append("(#{expression}\n).to_s")
+      append("(#{terminated_expression(expression)}).to_s")
     end
 
     private
+
+    def align_source
+      node = @source_node.is_a?(EmbeddedNode) ? @source_node.body.first : @source_node
+      line = node.content_location.start_line
+      return if line <= @generated_line
+
+      @source << ("\n" * (line - @generated_line))
+      @generated_line = line
+    end
+
+    def emit(source, node = nil)
+      return @source << source << "\n" unless @generated_line
+
+      @source << source
+      @generated_line += source.count("\n")
+      if node && (node.is_a?(EmbeddedNode) || node.is_a?(ControlNode) || trailing_comment?(source))
+        @source << "\n"
+        @generated_line += 1
+      else
+        @source << ';'
+      end
+    end
+
+    def terminated_expression(expression)
+      return expression if @generated_line && !trailing_comment?(expression)
+
+      "#{expression}\n"
+    end
+
+    def trailing_comment?(source)
+      source.include?('#') && ::Ripper.lex(source).last&.at(1) == :on_comment
+    end
 
     def escape?(enabled)
       enabled && !@options[:disable_escape]
@@ -194,12 +227,12 @@ module Slimi
 
     def flush_buffer
       if @initialize_buffer
-        @source << "#{@buffer_name} = #{@output.initial_value(@pending_text, @options)}\n"
+        emit("#{@buffer_name} = #{@output.initial_value(@pending_text, @options)}")
         @initialize_buffer = false
       end
       return if @pending_text.empty?
 
-      @source << @output.append(@buffer_name, "#{@pending_text.dump}.freeze") << "\n"
+      emit(@output.append(@buffer_name, "#{@pending_text.dump}.freeze"))
       @pending_text.clear
     end
 
