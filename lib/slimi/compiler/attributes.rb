@@ -45,8 +45,6 @@ module Slimi
       end
 
       def visit_splat_regular_attribute(attribute)
-        return @generator.literal_attribute(name, attribute.value) if attribute.is_a?(ShorthandAttributeNode)
-
         value = attribute.value
         case value
         when InterpolatedStringNode then @generator.splat_interpolated_attribute(attribute.name, string_expression(attribute))
@@ -91,6 +89,7 @@ module Slimi
 
         case attribute.value
         when StringNode then string_expression(attribute)
+        when RubyExpressionNode then @generator.merged_expression(expression_for(attribute.value), attribute.escape?, separator)
         else "''"
         end
       end
