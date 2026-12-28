@@ -107,6 +107,50 @@ RSpec.describe 'Slim' do
     expect(items).to eq(%w[C])
   end
 
+  it 'uses the same short heading ID across compilations and inserts values after Markdown conversion' do
+    source = 'markdown: # Hello #{name}'
+    2.times do
+      template = slimi_template.new { source }
+      expect(template.render(Object.new, name: '**Ada**')).to eq("<h1 id=\"hello-slimi01\">Hello **Ada**</h1>\n")
+    end
+  end
+
+  it 'skips literal markers and retries successive decoded collisions from the original Markdown' do
+    template = slimi_template.new do
+      <<~'SLIM'
+        markdown:
+          # Hello #{items.shift} #{{items.shift}}
+
+          %slimi0% %slimi1&#37;1% %slimi2&#37;1%
+      SLIM
+    end
+    items = %w[<a> <b> C]
+    expect(template.render(Object.new, items: items)).to eq(<<~HTML)
+      <h1 id="hello-slimi31-slimi32">Hello &lt;a&gt; <b></h1>
+
+      <p>%slimi0% %slimi1%1% %slimi2%1%</p>
+    HTML
+    expect(items).to eq(%w[C])
+  end
+
+  it 'converts once at compile time when markers survive' do
+    renderer = instance_double(Slimi::EmbeddedRenderer)
+    allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
+    allow(renderer).to receive(:render) { |text| text }
+    template = slimi_template.new { 'markdown: #{name}' }
+    expect(renderer).to have_received(:render).with('%slimi0%1%').once
+    2.times { template.render(Object.new, name: 'Ada') }
+    expect(renderer).to have_received(:render).once
+  end
+
+  it 'propagates converter errors without retrying' do
+    renderer = instance_double(Slimi::EmbeddedRenderer)
+    allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
+    allow(renderer).to receive(:render).and_raise('conversion failed')
+    expect { Slimi.compile('markdown: #{name}') }.to raise_error(RuntimeError, 'conversion failed')
+    expect(renderer).to have_received(:render).once
+  end
+
   [%w[1 1], %w[1 3], %w[2 1], %w[1], []].each do |numbers|
     it "rejects converted interpolation numbers #{numbers.inspect} before rendering" do
       renderer = instance_double(Slimi::EmbeddedRenderer)
@@ -116,6 +160,7 @@ RSpec.describe 'Slim' do
         numbers.map { |number| "#{marker}#{number}%" }.join
       end
       expect { Slimi.compile('markdown: #{first} #{second}') }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
+      expect(renderer).to have_received(:render).exactly(8).times
     end
   end
 
