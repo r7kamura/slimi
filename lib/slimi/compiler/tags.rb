@@ -33,19 +33,19 @@ module Slimi
         @generator.ruby('end')
       end
 
-      def visit_tag_body(node, &)
+      def visit_tag_body(node)
         if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
           @generator.text(html_format == :html ? '>' : ' />')
           return
         end
 
         @generator.text('>')
-        if (first = inline_output(node))
-          visit_output(first, &)
+        if inline_output(node)
+          visit_output(node.body, 0)
         else
           visit_body(node.body)
-          yield
         end
+        yield
       end
 
       def with_spaces(markers)
