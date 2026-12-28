@@ -47,6 +47,10 @@ module Slimi
         node = nodes[index]
         if node.is_a?(ControlNode)
           index = visit_control(nodes, index)
+        elsif node.is_a?(OutputNode)
+          with_spaces(node.whitespace_control_location&.slice.to_s) do
+            index = visit_output(nodes, index)
+          end
         else
           visit(node)
           index += 1
@@ -59,7 +63,6 @@ module Slimi
       when DoctypeNode, EmbeddedNode, HtmlCommentNode then visit_markup(node)
       when TagNode then visit_tag(node)
       when InterpolatedTextNode, TextNode then visit_text(node)
-      when OutputNode then with_spaces(node.whitespace_control_location&.slice.to_s) { visit_output(node) }
       when InterpolationNode
         node.escape? ? @generator.escaped(node.ruby_source) : @generator.raw(node.ruby_source)
       else unsupported(node, node.class.name)

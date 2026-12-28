@@ -42,8 +42,8 @@ module Slimi
 
         @generator.text('>')
         @generator.enter_tag(node.name)
-        if (first = inline_output(node))
-          visit_output(first)
+        if inline_output(node)
+          visit_output(node.body, 0)
         else
           visit_body(node.body)
         end

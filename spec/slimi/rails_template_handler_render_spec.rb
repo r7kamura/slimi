@@ -40,6 +40,30 @@ RSpec.describe Slimi::RailsTemplateHandler do
     end
   end
 
+  {
+    "= if true\n  b Hi" => '<b>Hi</b>',
+    "= if false\n  b Hi" => '',
+    "= if false\n  b No\n- elsif true\n  i= unsafe\n- else\n  b No" => '<i>&lt;&amp;</i>',
+    "== unless true\n  b No\n- else\n  i= safe" => '<i><em>&</em></i>',
+    "div= if true\n  b= unsafe" => '<div><b>&lt;&amp;</b></div>'
+  }.each do |conditional, expected|
+    context "with #{conditional.inspect}" do
+      let(:source) do
+        "p Before\n#{conditional}\np After"
+      end
+
+      it 'renders the selected branch once' do
+        expect(template.render(view, locals)).to eq("<p>Before</p>#{expected}<p>After</p>")
+      end
+
+      it 'streams the selected branch once' do
+        chunks = []
+        template.render(view, locals, ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk }))
+        expect(chunks.join).to eq("<p>Before</p>#{expected}<p>After</p>")
+      end
+    end
+  end
+
   it 'streams the annotated template into the provided buffer' do
     allow(ActionView::Base).to receive(:annotate_rendered_view_with_filenames).and_return(true)
     chunks = []

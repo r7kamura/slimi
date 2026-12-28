@@ -118,13 +118,21 @@ module Slimi
         visit_body(node.body)
       end
 
-      def visit_output(node)
+      def direct_conditional?(node)
+        @options[:rails] && @options[:disable_capture] && CONDITIONAL.match?(node.ruby_source)
+      end
+
+      def visit_output(nodes, index)
+        node = nodes[index]
+        return visit_control(nodes, index) if direct_conditional?(node)
+
         expression = output_expression(node)
         if node.escape?
           @generator.escaped(expression)
         else
           @generator.raw(expression)
         end
+        index + 1
       end
 
       def output_expression(node)
