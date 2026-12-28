@@ -189,13 +189,13 @@ module Slimi
     end
 
     def verbatim_fragments(node, inline:, marker_format:)
-      interpolation_markers(node, marker_format).each do |marker|
+      interpolation_markers(node, marker_format, converted: block_given?).each do |marker|
         expressions = []
         text = normalize_content(verbatim_text(node, marker, expressions), inline:).gsub('\#{', '#{')
         text = yield text if block_given?
         return [[text], expressions] if expressions.empty?
 
-        fragments = text.split(/#{marker}(\d+)%/)
+        fragments = text.split(/#{::Regexp.escape(marker)}(\d+)%/)
         numbers = fragments.each_slice(2).filter_map { |_, number| number }
         return [fragments, expressions] if numbers == (1..expressions.size).map(&:to_s)
       end
@@ -203,13 +203,24 @@ module Slimi
       raise Errors::CompileError, 'Embedded converter did not preserve interpolation markers'
     end
 
-    def interpolation_markers(node, marker_format)
+    def interpolation_markers(node, marker_format, converted:)
       return [nil] unless node.is_a?(InterpolatedTextNode)
 
       text = node.content_location.slice
+      signature = marker_signature(text, marker_format) if converted
       0.step.lazy.map { |index| format(marker_format, index) }
        .reject { |marker| text.include?(marker) }
        .take(MAX_INTERPOLATION_ATTEMPTS)
+       .map { |marker| "#{marker}#{signature}" }
+    end
+
+    def marker_signature(text, marker_format)
+      require 'digest/sha2'
+
+      digest = ::Digest::SHA256.digest(text)
+      return "#{digest.unpack1('H*')}x" unless marker_format == PERCENT_MARKER_FORMAT
+
+      digest.unpack1('B*').tr('01', '%+')
     end
 
     def verbatim_text(node, marker, expressions)

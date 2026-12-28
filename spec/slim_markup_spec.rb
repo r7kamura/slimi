@@ -89,6 +89,31 @@ RSpec.describe 'Slim' do
     expect(slimi_template.new { source }.render(Object.new, name: '<a>')).to eq('Hello &lt;a&gt; <a>')
   end
 
+  ['%slimi0&#37;1%', '%slimi0&#x25;1%', '&#37;slimi0%1%'].each do |literal|
+    ['', '/'].each do |prefix|
+      it "rejects #{literal} when an unused link drops the interpolation after #{prefix.inspect}" do
+        source = "markdown:\n  #{literal}\n\n  [unused]: #{prefix}\#{items.shift}"
+        items = %w[A B]
+        expect { slimi_template.new { source }.render(Object.new, items: items) }
+          .to raise_error(Slimi::Errors::CompileError, /interpolation/)
+        expect(items).to eq(%w[A B])
+      end
+    end
+  end
+
+  it 'rejects a decoded substitute for the second interpolation before evaluating either expression' do
+    source = <<~'SLIM'
+      markdown:
+        #{items.shift} %slimi0&#37;2%
+
+        [unused]: /#{{items.shift}}
+    SLIM
+    items = %w[A B]
+    expect { slimi_template.new { source }.render(Object.new, items: items) }
+      .to raise_error(Slimi::Errors::CompileError, /interpolation/)
+    expect(items).to eq(%w[A B])
+  end
+
   it 'preserves a marker decoded by Markdown and evaluates the expression once' do
     items = %w[A B]
     template = slimi_template.new { 'markdown: %slimi0&#37;1% #{items.shift}' }
@@ -115,7 +140,7 @@ RSpec.describe 'Slim' do
     end
   end
 
-  it 'skips literal markers and retries successive decoded collisions from the original Markdown' do
+  it 'skips literal prefixes and preserves decoded lookalikes in Markdown' do
     template = slimi_template.new do
       <<~'SLIM'
         markdown:
@@ -126,7 +151,7 @@ RSpec.describe 'Slim' do
     end
     items = %w[<a> <b> C]
     expect(template.render(Object.new, items: items)).to eq(<<~HTML)
-      <h1 id="hello-slimi31-slimi32">Hello &lt;a&gt; <b></h1>
+      <h1 id="hello-slimi11-slimi12">Hello &lt;a&gt; <b></h1>
 
       <p>%slimi0% %slimi1%1% %slimi2%1%</p>
     HTML
@@ -138,7 +163,7 @@ RSpec.describe 'Slim' do
     allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
     allow(renderer).to receive(:render) { |text| text }
     template = slimi_template.new { 'markdown: #{name}' }
-    expect(renderer).to have_received(:render).with('%slimi0%1%').once
+    expect(renderer).to have_received(:render).with(/\A%slimi0%[%+]+1%\z/).once
     2.times { template.render(Object.new, name: 'Ada') }
     expect(renderer).to have_received(:render).once
   end
