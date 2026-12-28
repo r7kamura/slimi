@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require 'slim'
+require 'slimi'
+
+RSpec.describe Slimi::Template do
+  it 'reports the template line of a failing expression with an initial line offset' do
+    template = described_class.new('view.slim', 10) { "/ note\np Hi\np = missing_value" }
+    expect { template.render }.to raise_error(NameError) do |error|
+      expect(error.backtrace.first).to start_with('view.slim:12:')
+    end
+  end
+
+  it 'reports the failing line inside embedded Ruby' do
+    template = described_class.new('view.slim') { "ruby:\n  value = 1\n  raise value.to_s" }
+    expect { template.render }.to raise_error(RuntimeError, '1') do |error|
+      expect(error.backtrace.first).to start_with('view.slim:3:')
+    end
+  end
+
+  [
+    ["- n = 1 if true\n- n = 2 unless true\np = n"],
+    ["- n = 0\n- n += 1\np = n"],
+    ["- @n = 1\n- @n += 2\np = @n"],
+    ["- a = b = []\n- a << 1 if true\np = b.first"],
+    ["- item = Struct.new(:value).new\n- item.value = 1\np = item.value"],
+    ["- raise 'oops' unless true\np ok"],
+    ["- case 2 when 1\n  p no\n- when 2\n  p yes\n- else\n  p no"],
+    ["- case 'when'\n- when 'when'\n  p yes"],
+    ["css []:\n  p {}"],
+    ["javascript ():\n  alert(1)"],
+    ["<main>\n  p = 1\n</main>"],
+    ["/! first\n\n  second"],
+    ['a title="{"key"}"'],
+    ["a title=\"one\n  two\""],
+    ["a title=\"one\\\n  two\""],
+    ["a href=1+\\\n  1 Link"],
+    ['#one id="two"', { merge_attrs: { 'id' => '-' } }],
+    ['p title=("<") class=("&") = "<b>"', { disable_escape: true }],
+    ["/[if IE]\n  p yes", { pretty: true }],
+    ["document\n  child text", { format: :xml, pretty: true }],
+    ['*{tag: :span} Link', { pretty: true }],
+    ["|\n\tone\n \ttwo", { tabsize: 4 }],
+    ["|\n\tone\n \t\ttwo", { tabsize: 1 }]
+  ].each do |source, options = {}|
+    it "matches Slim for #{source.inspect} with #{options.inspect}" do
+      expect(described_class.new(options) { source }.render(Object.new)).to eq(Slim::Template.new(options) { source }.render(Object.new))
+    end
+  end
+end

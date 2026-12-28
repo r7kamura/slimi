@@ -16,10 +16,10 @@ module Slimi
       end
 
       def render_tag(node)
-        @generator.before_tag(node.name)
         if node.implicit? && node.attributes.first.is_a?(SplatNode)
           visit_dynamic_tag(node)
         else
+          @generator.before_tag(node.name)
           @generator.text("<#{node.name}")
           visit_attributes(node.attributes)
           visit_tag_body(node) { @generator.text("</#{node.name}>") }
@@ -27,27 +27,28 @@ module Slimi
       end
 
       def visit_dynamic_tag(node)
+        @generator.before_tag(nil)
         name = @generator.open_dynamic_tag(node.name, sort_attrs: @sort_attrs) do
           node.attributes.each { |attribute| visit_splat_attribute(attribute) }
         end
-        visit_tag_body(node) { @generator.close_dynamic_tag(name) }
+        visit_tag_body(node, nil) { @generator.close_dynamic_tag(name) }
         @generator.ruby('end')
       end
 
-      def visit_tag_body(node)
+      def visit_tag_body(node, name = node.name)
         if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
           @generator.text(html_format == :html ? '>' : ' />')
           return
         end
 
         @generator.text('>')
-        @generator.enter_tag(node.name)
+        @generator.enter_tag(name)
         if inline_output(node)
           visit_output(node.body, 0)
         else
           visit_body(node.body)
         end
-        @generator.leave_tag(node.name, empty: node.body.all?(SlimCommentNode))
+        @generator.leave_tag(name, empty: node.body.all?(SlimCommentNode))
         yield
       end
 
@@ -76,7 +77,7 @@ module Slimi
       end
 
       def render_text(node, markers)
-        indent = TextIndent.new(node, markers)
+        indent = TextIndent.new(node, markers, @options.fetch(:tabsize, 4))
         parts = node.is_a?(InterpolatedTextNode) ? node.body : [node]
         parts.each do |part|
           if part.is_a?(InterpolationNode)

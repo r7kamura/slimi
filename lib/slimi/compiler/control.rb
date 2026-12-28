@@ -11,6 +11,7 @@ module Slimi
 
       def visit_control(nodes, index)
         node = nodes[index]
+        @generator.source_location = node.content_location
         source = node.ruby_source
         unsupported(node, 'control statement') if CONTINUATION.match?(source)
 
@@ -48,17 +49,36 @@ module Slimi
         return true if source.start_with?('#') || source.match?(/\A(?:break|next|redo|retry)\b/)
 
         case ::Ripper.sexp(source)
-        in [:program, [[:assign, target, [type, *]]]] if variable_target?(target)
-          !%i[assign massign mrhs_add_star mrhs_new_from_args opassign].include?(type)
-        in [:program, [[:opassign, target, [:@op, '||=' | '&&=', _], _]]]
+        in [:program, [statement]]
+          supported_statement?(statement)
+        else
+          false
+        end
+      end
+
+      def supported_statement?(statement)
+        case statement
+        in [:if_mod | :unless_mod, _, body]
+          supported_statement?(body)
+        in [:binary, _, :<<, _]
+          true
+        in [:assign, target, [:assign, *] => assignment]
+          assignable?(target) && supported_statement?(assignment)
+        in [:assign, target, [type, *]] if assignable?(target)
+          !%i[massign mrhs_add_star mrhs_new_from_args opassign].include?(type)
+        in [:opassign, target, [:@op, '&&=' | '+=' | '||=', _], _]
           variable_target?(target)
-        in [:program, [[:massign, targets, _]]]
+        in [:massign, targets, _]
           targets.all? { |target| variable_target?(target) }
-        in [:program, [[type, *]]]
+        in [type, *]
           %i[call command command_call method_add_arg method_add_block return return0 vcall].include?(type)
         else
           false
         end
+      end
+
+      def assignable?(target)
+        variable_target?(target) || target.first == :field
       end
 
       def variable_target?(target)
@@ -67,6 +87,11 @@ module Slimi
 
       def visit_case(nodes, index)
         node = nodes[index]
+        if node.ruby_source.include?('when') && ::Ripper.sexp("#{node.ruby_source}\nend")
+          visit_branch(node)
+          return visit_else(nodes, visit_matching(nodes, index + 1, /\Awhen\b/))
+        end
+
         @generator.ruby(node.ruby_source)
         branches = visible_nodes(node.body)
         return visit_case_branches(nodes, index + 1, node) if branches.empty?
@@ -114,6 +139,7 @@ module Slimi
       end
 
       def visit_branch(node)
+        @generator.source_location = node.content_location
         @generator.ruby(node.ruby_source)
         visit_body(node.body)
       end
@@ -126,6 +152,7 @@ module Slimi
         node = nodes[index]
         return visit_control(nodes, index) if direct_conditional?(node)
 
+        @generator.source_location = node.content_location
         expression = output_expression(node)
         if node.escape?
           @generator.escaped(expression)

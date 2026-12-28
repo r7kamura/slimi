@@ -46,7 +46,7 @@ module Slimi
         value = attribute.value
         case value
         when InterpolatedStringNode then @generator.splat_interpolated_attribute(attribute.name, string_expression(attribute))
-        when StringNode then @generator.splat_static_attribute(attribute.name, unescape_interpolation(value.content_location.slice), escape: attribute.escape?)
+        when StringNode then @generator.splat_static_attribute(attribute.name, attribute_text(value), escape: attribute.escape?)
         when RubyExpressionNode then @generator.splat_code_attribute(attribute.name, attribute.escape?, value.ruby_source)
         else @generator.splat_code_attribute(attribute.name, false, 'true')
         end
@@ -60,6 +60,12 @@ module Slimi
 
         if name == 'class' && !literal_class?(attributes)
           @generator.class_attribute(attributes.map { |attribute| class_expression(attribute) })
+          return
+        end
+
+        if attributes.size > 1 && (separator = @options.dig(:merge_attrs, name))
+          expressions = attributes.map { |attribute| class_expression(attribute) }
+          @generator.dynamic_attribute(name, "[#{expressions.join(', ')}].reject(&:empty?).join(#{separator.dump})", escape: false)
           return
         end
 
@@ -85,7 +91,7 @@ module Slimi
         value = attribute.value
         case value
         when InterpolatedStringNode then @generator.dynamic_attribute(name, string_expression(attribute), escape: false)
-        when StringNode then @generator.literal_attribute(name, unescape_interpolation(value.content_location.slice), escape: attribute.escape?)
+        when StringNode then @generator.literal_attribute(name, attribute_text(value), escape: attribute.escape?)
         when RubyExpressionNode then @generator.dynamic_attribute(name, value.ruby_source, escape: attribute.escape?)
         else @generator.literal_attribute(name, true)
         end
@@ -98,9 +104,13 @@ module Slimi
           if part.is_a?(InterpolationNode)
             @generator.string_expression(part.ruby_source, part.escape?)
           else
-            @generator.escaped_static_value(unescape_interpolation(part.content_location.slice), attribute.escape?).dump
+            @generator.escaped_static_value(attribute_text(part), attribute.escape?).dump
           end
         end.join(' + ')
+      end
+
+      def attribute_text(node)
+        unescape_interpolation(node.content_location.slice).gsub(/(\\)?(?:\r\n?|\n)[ \t]*/) { ::Regexp.last_match(1) ? ' ' : "\n" }
       end
 
       def unescape_interpolation(text)
