@@ -63,7 +63,14 @@ module Slimi
       body = []
       return body if indent <= parent
 
-      body << tree while @scanner.indent == indent
+      while @scanner.indent == indent
+        if @scanner.match?(/</)
+          body << text_node(token(/[^\r\n]+/))
+          body.concat(nested_body)
+        else
+          body << tree
+        end
+      end
       error('Inconsistent indentation', error_class: Errors::MalformedIndentationError) if @scanner.indent > parent
       body
     end
@@ -74,8 +81,6 @@ module Slimi
         script
       elsif @scanner.match?(/[|']/)
         text(token(/[|']/))
-      elsif @scanner.match?(/</)
-        text
       elsif @scanner.skip(%r{/\[(.*?)\][ \t]*(?=\r|\n|\z)})
         condition = @scanner[1].strip
         HtmlCommentNode.new(location(start), nested_body, condition:)
@@ -108,7 +113,7 @@ module Slimi
       attributes = []
       parse_embedded_attributes(attributes)
       @scanner.skip(/[ \t]*/)
-      return embedded(start, name, attributes) if attributes.any? && @scanner.skip(':')
+      return embedded(start, name, attributes) if @scanner.skip(':')
 
       @scanner.pos = start
       tag
@@ -305,18 +310,23 @@ module Slimi
     def fragments(limit:, quote: nil)
       start = @scanner.pos
       parts = nil
+      depth = 0
       while @scanner.pos < limit
-        break if quote && @scanner.match?(quote)
+        break if quote && depth.zero? && @scanner.match?(quote)
 
         if @scanner.skip('\\')
           @scanner.getch
+        elsif quote && @scanner.skip('{')
+          depth += 1
+        elsif quote && depth.positive? && @scanner.skip('}')
+          depth -= 1
         elsif @scanner.match?('#{')
           parts ||= []
           parts << TextNode.new(location(start)) if @scanner.pos > start
           parts << interpolation(limit)
           start = @scanner.pos
         else
-          @scanner.skip(/[^#\\'"\r\n]+/) || @scanner.getch
+          @scanner.skip(/[^{}#\\'"\r\n]+/) || @scanner.getch
         end
       end
       parts << TextNode.new(location(start)) if parts && @scanner.pos > start

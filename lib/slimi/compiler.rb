@@ -36,7 +36,7 @@ module Slimi
     private
 
     def compile_document(document, source)
-      @generator = @generator_class.new(@options.merge(format: html_format))
+      @generator = @generator_class.new(@options.merge(format: html_format, xml: @options[:format].to_s == 'xml'))
       @generator.generate(source) { visit_body(document.body) }
     end
 

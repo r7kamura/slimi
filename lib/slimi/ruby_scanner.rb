@@ -20,6 +20,8 @@ module Slimi
       until @scanner.eos?
         break if stack.empty? && (@scanner.match?(/\s/) || (closing && @scanner.match?(closing)))
 
+        next if @scanner.skip(/\\(?:\r\n?|\n)[ \t]*/)
+
         character = @scanner.getch
         if character == stack.last
           stack.pop

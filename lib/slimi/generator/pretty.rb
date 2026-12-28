@@ -12,6 +12,7 @@ module Slimi
 
       def initialize(options)
         @indent = options.fetch(:indent, '  ').to_s
+        @xml = options[:xml]
         @indent_tags = options.fetch(:indent_tags, INDENT_TAGS)
         @pre_tags = options.fetch(:pre_tags, PRE_TAGS)
         @pre_pattern = ::Regexp.union(@pre_tags.map { |name| "<#{name}" })
@@ -20,7 +21,7 @@ module Slimi
       end
 
       def tag(name)
-        block = @indent_tags.include?(name)
+        block = @xml || @indent_tags.include?(name)
         newline = !@indent_next.nil? && (@indent_next || block)
         @indent_next = block
         newline ? indentation : ''

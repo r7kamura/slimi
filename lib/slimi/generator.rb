@@ -212,8 +212,14 @@ module Slimi
       ruby(@buffer_name)
     end
 
+    attr_writer :source_location
+
     def ruby(source)
       flush_buffer
+      if @source_location && @options[:source_map]
+        @options[:source_map][@source.bytesize] = @source_location
+        @source_location = nil
+      end
       @source << source << "\n"
     end
 
@@ -245,6 +251,8 @@ module Slimi
     end
 
     def escaped(expression)
+      return raw(expression) if @options[:disable_escape]
+
       expression = @pretty.expression(expression) if @pretty
       if @use_html_safe
         append("::Slimi::Generator.escape((#{expression}\n), true)")
@@ -274,6 +282,7 @@ module Slimi
     end
 
     def literal_attribute(name, value, escape: true)
+      escape = false if @options[:disable_escape]
       return dynamic_attribute(name, value.inspect, escape:) if @collecting_attributes
 
       text(Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html))
@@ -281,7 +290,7 @@ module Slimi
 
     def string_expression(expression, escape)
       value = "(#{expression}\n).to_s"
-      return value unless escape
+      return value unless escape?(escape)
 
       @use_html_safe ? "::Slimi::Generator.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
     end
@@ -295,6 +304,7 @@ module Slimi
     end
 
     def dynamic_attribute(name, expression, escape: true)
+      escape = false if @options[:disable_escape]
       return write_attribute(name, expression, escape) unless @collecting_attributes || name == 'class' || @options[:rails]
 
       arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
@@ -318,7 +328,7 @@ module Slimi
     end
 
     def splat_code_attribute(name, escape, expression)
-      ruby("#{@attributes_name}.code(#{name.dump}, #{escape ? 'true' : 'false'}, (#{expression}\n))")
+      ruby("#{@attributes_name}.code(#{name.dump}, #{escape?(escape) ? 'true' : 'false'}, (#{expression}\n))")
     end
 
     def splat_attributes(expression)
@@ -326,7 +336,7 @@ module Slimi
     end
 
     def escaped_static_value(value, escape)
-      escape ? ::CGI.escapeHTML(value) : value
+      escape?(escape) ? ::CGI.escapeHTML(value) : value
     end
 
     def raw(expression)
@@ -335,6 +345,10 @@ module Slimi
     end
 
     private
+
+    def escape?(enabled)
+      enabled && !@options[:disable_escape]
+    end
 
     def append_source(expression)
       if @options[:rails]

@@ -89,6 +89,7 @@ module Slimi
       def visit_conditional_comment(node)
         @generator.text("<!--[#{node.condition}]>")
         visit_body(node.body)
+        @generator.before_tag('comment')
         @generator.text('<![endif]-->')
       end
 
@@ -158,7 +159,10 @@ module Slimi
 
       def visit_embedded_ruby(node)
         source = normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))
-        @generator.ruby(source) unless source.empty?
+        return if source.empty?
+
+        @generator.source_location = node.body.first.content_location
+        @generator.ruby(source)
       end
 
       def visit_markdown(node)
@@ -230,12 +234,12 @@ module Slimi
       end
 
       def join_inline_verbatim(first, lines)
-        rest = normalize_nested_lines(lines)
+        rest = normalize_nested_lines(lines, trim: false)
         rest.empty? ? first : "#{first}\n#{rest}"
       end
 
-      def normalize_nested_lines(lines)
-        lines = trim_blank_lines(lines)
+      def normalize_nested_lines(lines, trim: true)
+        lines = trim_blank_lines(lines) if trim
         return '' if lines.empty?
 
         base = nil

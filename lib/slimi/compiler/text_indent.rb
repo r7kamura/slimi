@@ -3,7 +3,8 @@
 module Slimi
   class Compiler
     class TextIndent
-      def initialize(node, markers)
+      def initialize(node, markers, tabsize)
+        @tabsize = [tabsize, 1].max
         @prefix = markers.empty? ? '' : node.content_location.slice[/\A[<>]+ ?/]
         @indent = node.content_location.start_character_column + @prefix.count(' ')
         @indent = nil if node.content_location.slice.delete_prefix(@prefix).start_with?("\r", "\n")
@@ -22,7 +23,13 @@ module Slimi
       private
 
       def indentation(line)
-        width = line.count(' ') + (line.count("\t") * 4)
+        width = line.each_char.reduce(0) do |column, character|
+          case character
+          when ' ' then column + 1
+          when "\t" then column + @tabsize - (column % @tabsize)
+          else column
+          end
+        end
         newline = @indent ? "\n" : ''
         @indent = [@indent || width, width].min
         newline + (' ' * (width - @indent))

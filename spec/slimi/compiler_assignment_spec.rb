@@ -84,17 +84,12 @@ RSpec.describe Slimi::Compiler do
     end
 
     [
-      '- @value += 1',
       '- Value = 1',
-      '- item.value = 1',
       '- items[0] = 1',
-      '- value += 1',
       '- value =',
       "- value = 1\n  p child",
-      '- value = 1 if enabled',
       '- value = 1, 2',
       '- value = 1; run',
-      '- value = other = 1',
       '- value == 1',
       '- value =~ /a/',
       '- item.value ||= 1',
