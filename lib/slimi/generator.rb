@@ -2,6 +2,8 @@
 
 require 'slimi/attribute_renderer'
 require 'slimi/pretty_printer'
+require 'slimi/rails_output'
+require 'slimi/string_output'
 
 module Slimi
   class Generator
@@ -15,6 +17,7 @@ module Slimi
 
     def initialize(options = {})
       @options = options
+      @output = options[:rails] ? RailsOutput : StringOutput
       @merge_attrs = options.fetch(:merge_attrs, MERGE_ATTRS)
       @attr_quote = options.fetch(:attr_quote, '"').to_s
       @pretty = PrettyPrinter.new(options) if options[:pretty]
@@ -76,7 +79,7 @@ module Slimi
     end
 
     def append(expression)
-      ruby(append_source(expression))
+      ruby(@output.append(@buffer_name, expression))
     end
 
     def text(value)
@@ -153,7 +156,7 @@ module Slimi
 
     def dynamic_attribute(name, expression, escape: true)
       escape = false if @options[:disable_escape]
-      return write_attribute(name, expression, escape) unless @collecting_attributes || @merge_attrs[name] || @options[:rails]
+      return write_attribute(name, expression, escape) if @output.inline_attributes? && !@collecting_attributes && !@merge_attrs[name]
 
       arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
       return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
@@ -198,22 +201,14 @@ module Slimi
       enabled && !@options[:disable_escape]
     end
 
-    def append_source(expression)
-      if @options[:rails]
-        "#{@buffer_name}.safe_concat(#{expression})"
-      else
-        "#{@buffer_name} << #{expression}"
-      end
-    end
-
     def flush_buffer
       if @initialize_buffer
-        @source << "#{@buffer_name} = #{initial_buffer}\n"
+        @source << "#{@buffer_name} = #{@output.initial_value(@pending_text, @options)}\n"
         @initialize_buffer = false
       end
       return if @pending_text.empty?
 
-      @source << append_source("#{@pending_text.dump}.freeze") << "\n"
+      @source << @output.append(@buffer_name, "#{@pending_text.dump}.freeze") << "\n"
       @pending_text.clear
     end
 
@@ -247,16 +242,6 @@ module Slimi
     def collection_options(expand: true)
       arguments = attribute_options(html: @html || (expand && @options[:xml]))
       @options[:hyphen_underscore_attrs] ? "#{arguments}, hyphen_underscore_attrs: true" : arguments
-    end
-
-    def initial_buffer
-      unless @options[:rails]
-        literal = @pending_text.dump
-        @pending_text.clear
-        return "#{literal}.dup"
-      end
-
-      @options[:streaming] ? 'output_buffer || ::ActionView::OutputBuffer.new' : '::ActionView::OutputBuffer.new'
     end
 
     def save_buffer?
