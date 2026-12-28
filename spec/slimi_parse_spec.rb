@@ -17,6 +17,13 @@ RSpec.describe Slimi, '.parse' do
     expect { described_class.parse(nil) }.to raise_error(ArgumentError)
   end
 
+  it 'keeps byte offsets and columns in the original indentation' do
+    parent = parse("div\n\tp a\n \tp#\n", tabsize: 2).body.first
+    sibling = parent.body.fetch(1)
+    expect(sibling.location).to have_attributes(start_byte_offset: 11, start_line: 3, start_character_column: 2)
+    expect(sibling.attributes.first.location).to have_attributes(start_byte_offset: 12, end_byte_offset: 13, slice: '#')
+  end
+
   it 'retains sibling branches, comments and distinct occurrences of the same expression' do
     document = parse(<<~'SLIM')
       - if true

@@ -15,7 +15,7 @@ require 'slimi/unsupported_feature_error'
 
 module Slimi
   class Compiler
-    PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename implicit_text shortcut smart_text splat_prefix].freeze
+    PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename implicit_text shortcut smart_text splat_prefix tabsize].freeze
     VOID_ELEMENTS = %w[area base br col embed hr img input keygen link menuitem meta param source track wbr].freeze
 
     def initialize(options = {}, generator_class: Generator)
@@ -64,6 +64,7 @@ module Slimi
     end
 
     def expression_for(node)
+      @generator.source_node = node if @options[:source_map]
       source = node.ruby_source
       return source unless @options[:logic_less] && source != 'yield'
       return "#{@dictionary}.to_s" if source == 'self'

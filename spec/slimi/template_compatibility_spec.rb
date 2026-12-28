@@ -26,6 +26,39 @@ RSpec.describe Slimi::Template do
     end
   end
 
+  [
+    ['p = 1 +', 1],
+    ["p \u732b\np = 1 +", 2],
+    ['p title=(1 +)', 1],
+    ["p \u732b\np = (", 2]
+  ].each do |source, line|
+    it "reports the offending expression in #{source.inspect}" do
+      template = described_class.new('view.slim', 10) { source }
+      expect { template.render }.to raise_error(SyntaxError) do |error|
+        expect(error.message).to start_with("view.slim:#{line + 9}:")
+      end
+    end
+  end
+
+  [
+    ["div\n\tp a\n \tp b"],
+    ["div\n \tp a\n\tp b"],
+    ["div\n\tp a\n  p b", { tabsize: 2 }],
+    ["div\n\t\tp a\n \t \tp b", { tabsize: 8 }],
+    ["div\n \t| a\n\t  b"],
+    ['p#'],
+    ['p.foo.'],
+    ["div\n  p.foo#\n"],
+    ['p.'],
+    ['#'],
+    ['.']
+  ].each do |source, options = {}|
+    it "matches Slim byte for byte for #{source.inspect} with #{options.inspect}" do
+      expected = Slim::Template.new(options) { source }.render
+      expect(described_class.new(options) { source }.render.b).to eq(expected.b)
+    end
+  end
+
   it 'reports the failing line inside embedded Ruby' do
     template = described_class.new('view.slim') { "ruby:\n  value = 1\n  raise value.to_s" }
     expect { template.render }.to raise_error(RuntimeError, '1') do |error|

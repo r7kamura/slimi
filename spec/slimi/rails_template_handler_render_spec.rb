@@ -30,6 +30,19 @@ RSpec.describe Slimi::RailsTemplateHandler do
     expect(result).to eq(html)
   end
 
+  context 'with tabs and spaces at the same indentation level' do
+    let(:source) do
+      "div\n\tp a\n \tp b"
+    end
+
+    it 'renders both siblings in buffered and streamed output' do
+      chunks = []
+      expect(template.render(view, locals).b).to eq(html.b)
+      template.render(view, locals, ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk }))
+      expect(chunks.join.b).to eq(html.b)
+    end
+  end
+
   context 'with scoped engine settings' do
     let(:source) do
       'p@empty title=unsafe Test'

@@ -33,7 +33,8 @@ module Slimi
 
     def translated_syntax_message(error)
       error.message.sub(/\A#{::Regexp.escape(eval_file)}:(\d+):/) do |prefix|
-        number = @template_lines[::Regexp.last_match(1).to_i]
+        generated_line = ::Regexp.last_match(1).to_i
+        number = @template_lines.reverse_each.find { |line, _| line <= generated_line }&.last
         number ? "#{eval_file}:#{number}:" : prefix
       end
     end

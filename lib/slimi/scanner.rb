@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
+require 'slimi/indentation'
 require 'strscan'
 
 module Slimi
   class Scanner < ::StringScanner
     attr_reader :indent
 
-    def start
+    def start(tabsize)
+      @tabsize = [tabsize, 1].max
       skip(/\uFEFF/) if string.encoding == ::Encoding::UTF_8
       read_indent
     end
@@ -39,11 +41,11 @@ module Slimi
 
     def read_indent
       skip(/(?:[ \t]*(?:\r\n?|\n))+/)
-      width = skip(/[ \t]+/)
+      spaces = scan(/[ \t]+/)
       @indent = if eos?
                   -1
                 else
-                  width ? width + (3 * matched.count("\t")) : 0
+                  spaces ? Indentation.width(spaces, @tabsize) : 0
                 end
     end
   end
