@@ -17,6 +17,36 @@ RSpec.describe Slimi, '.parse' do
     expect { described_class.parse(nil) }.to raise_error(ArgumentError)
   end
 
+  it 'returns a document without evaluating Ruby' do
+    result = described_class.parse('p = raise "unexpected evaluation"')
+    expect(result).to be_a(Slimi::ParseResult)
+    expect(result).to be_success
+    expect(result.document).to be_a(Slimi::Document)
+    expect(result.errors).to be_empty
+  end
+
+  it 'rejects unknown keywords before parsing' do
+    expect { described_class.parse('$', tab_size: 2) }.to raise_error(ArgumentError)
+  end
+
+  it 'uses shared parser settings only when passed explicitly to parse and compile' do
+    options = Slimi::Parser.options
+    expect(options).to include(
+      attr_list_delims: { '(' => ')', '[' => ']', '{' => '}' },
+      shortcut: { '#' => { attr: 'id' }, '.' => { attr: 'class' } },
+      tabsize: 4
+    )
+    original = options.fetch(:shortcut)
+    options[:shortcut] = { '.' => { attr: 'role' } }
+    expect(parse('.item').body.first.attributes.first.name).to eq('class')
+    expect(parse('.item', **options).body.first.attributes.first.name).to eq('role')
+    expect(eval(described_class.compile('.item'))).to eq('<div class="item"></div>')
+    expect(eval(described_class.compile('.item', **options))).to eq('<div role="item"></div>')
+    expect(Slimi::Template.new { '.item' }.render).to eq('<div role="item"></div>')
+  ensure
+    options[:shortcut] = original if original
+  end
+
   it 'keeps byte offsets and columns in the original indentation' do
     parent = parse("div\n\tp a\n \tp#\n", tabsize: 2).body.first
     sibling = parent.body.fetch(1)

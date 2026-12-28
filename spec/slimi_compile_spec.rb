@@ -51,11 +51,20 @@ RSpec.describe Slimi, '.compile' do
   ["div\n  $", "div\n  $\n"].each do |source|
     it "reports the preferred filename once for #{source.inspect}" do
       options = { file: 'root.slim', filename: 'view.slim' }
-      diagnostic = described_class.parse(source, **options).errors.first
+      result = described_class.parse(source, **options)
+      expect(result).not_to be_success
+      expect(result.document).to be_nil
+      diagnostic = result.errors.first
+      expect(diagnostic).to be_a(Slimi::Diagnostic)
+      expect(diagnostic).to have_attributes(error_class: Slimi::Errors::UnknownLineIndicatorError, filename: 'view.slim')
+      expect(diagnostic.location).to have_attributes(start_character_column: 2, start_line: 2)
       expect(diagnostic.message).to eq('view.slim: Unknown line indicator')
       expect { described_class.compile(source, **options) }.to raise_error(Slimi::TemplateError) do |error|
         expect([error.file, error.lineno, error.column]).to eq(['view.slim', 2, 2])
         expect(error.message).to eq("Unknown line indicator at view.slim:2:2\n  $\n  ^\n")
+        expect(error).to be_a(Slimi::Errors::SlimSyntaxError)
+        expect(error).to have_attributes(error: diagnostic.detail, line: source.lines.last, line_number: 2)
+        expect(error.diagnostic).to have_attributes(error_class: diagnostic.error_class, filename: diagnostic.filename)
         expect(error.diagnostic.message).to eq(diagnostic.message)
         expect(error.cause).to be_nil
       end
@@ -64,7 +73,10 @@ RSpec.describe Slimi, '.compile' do
 
   it 'keeps encoding diagnostics unprefixed and reports the file when compiling' do
     source = "\xFF"
-    expect(described_class.parse(source, file: 'view.slim').errors.first.message).to eq('invalid UTF-8 character')
+    result = described_class.parse(source, file: 'view.slim')
+    expect(result).not_to be_success
+    expect(result.document).to be_nil
+    expect(result.errors.first).to have_attributes(error_class: nil, filename: 'view.slim', message: 'invalid UTF-8 character')
     expect { described_class.compile(source, file: 'view.slim') }.to raise_error(Slimi::TemplateError) do |error|
       expect([error.file, error.error]).to eq(['view.slim', 'invalid UTF-8 character'])
     end

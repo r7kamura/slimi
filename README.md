@@ -22,6 +22,7 @@ article
 ```
 
 See the [Slim guide](docs/slim_guide.md) for syntax and examples.
+See the [1.x public API](docs/public_api.md) for compatibility guarantees.
 
 ## Syntax tree
 
