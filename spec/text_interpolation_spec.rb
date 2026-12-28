@@ -5,7 +5,7 @@ require_relative 'support/slim_examples'
 
 RSpec.describe 'Text interpolation', type: :feature do
   markdown = File.read(File.expand_path('../docs/slim_text_interpolation.md', __dir__), encoding: 'UTF-8', universal_newline: true)
-  template = Temple::Templates::Tilt(Slimi::Engine, register_as: 'slimi')
+  template = Slimi::Template
 
   SlimExamples.new(markdown).read.each do |title, blocks|
     context title.sub('slim_specification.md', 'slim_text_interpolation.md') do

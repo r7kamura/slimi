@@ -30,7 +30,7 @@ module Slimi
 
       def visit_tag_body(node, &)
         if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
-          @generator.text(' />')
+          @generator.text(@options[:format] == :html ? '>' : ' />')
           return
         end
 
@@ -81,7 +81,7 @@ module Slimi
         when InterpolatedStringNode then unsupported(value, 'attribute interpolation')
         when StringNode then @generator.splat_static_attribute(attribute.name, value.content_location.slice, escape: attribute.escape?)
         when RubyExpressionNode then @generator.splat_code_attribute(attribute.name, attribute.escape?, value.ruby_source)
-        else @generator.splat_static_attribute(attribute.name, '')
+        else @generator.splat_code_attribute(attribute.name, false, 'true')
         end
       end
 
@@ -119,7 +119,7 @@ module Slimi
         when InterpolatedStringNode then unsupported(value, 'attribute interpolation')
         when StringNode then @generator.literal_attribute(name, value.content_location.slice)
         when RubyExpressionNode then @generator.dynamic_attribute(name, value.ruby_source)
-        else @generator.literal_attribute(name, '')
+        else @generator.literal_attribute(name, true)
         end
       end
 

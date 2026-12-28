@@ -5,7 +5,9 @@ require 'cgi/escape'
 module Slimi
   class Generator
     class Attributes
-      def initialize
+      def initialize(html: false, use_html_safe: false)
+        @html = html
+        @use_html_safe = use_html_safe
         @attributes = {}
       end
 
@@ -32,7 +34,7 @@ module Slimi
       end
 
       def store(name, value)
-        rendered = Generator.attribute(name, value)
+        rendered = Generator.attribute(name, value, html: @html, use_html_safe: @use_html_safe)
         return if rendered.empty?
 
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
@@ -42,16 +44,23 @@ module Slimi
       end
     end
 
-    def self.attribute(name, value)
+    def self.escape(value, use_html_safe)
+      return value.to_s if use_html_safe && value.respond_to?(:html_safe?) && value.html_safe?
+
+      ::CGI.escapeHTML(value.to_s)
+    end
+
+    def self.attribute(name, value, html: false, use_html_safe: false)
       if name == 'class'
         value = value.to_s
         return '' if value.empty?
       else
         return '' unless value
+        return " #{name}" if html && value.equal?(true)
 
         value = '' if value.equal?(true)
       end
-      %( #{name}="#{::CGI.escapeHTML(value.to_s)}")
+      %( #{name}="#{escape(value, use_html_safe)}")
     end
 
     def self.class_names(values)
@@ -62,7 +71,9 @@ module Slimi
       HYPHEN_NAMES = %w[aria data].freeze
       INVALID_ATTRIBUTE_NAME_REGEXP = %r{[\s\0"'>/=]}
 
-      def initialize
+      def initialize(html: false, use_html_safe: false)
+        @html = html
+        @use_html_safe = use_html_safe
         @attributes = {}
       end
 
@@ -125,16 +136,20 @@ module Slimi
       end
 
       def render_attribute(name, value)
+        return " #{name}" if @html && value.equal?(true)
+
         %( #{name}="#{value.equal?(true) ? '' : value}")
       end
 
       def escape_html(escape, value)
-        escape ? ::CGI.escapeHTML(value.to_s) : value.to_s
+        escape ? Generator.escape(value, @use_html_safe) : value.to_s
       end
     end
 
     def initialize(options = {})
       @options = options
+      @html = options[:format] == :html
+      @use_html_safe = options.fetch(:use_html_safe, false) == true
       @source = +''
       @tag_index = 0
     end
@@ -149,7 +164,7 @@ module Slimi
     def open_dynamic_tag(default_tag, sort_attrs:)
       @tag_index += 1
       name = "#{@prefix}tag_#{@tag_index}"
-      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new")
+      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new(#{attribute_options})")
       yield
       ruby("#{@attributes_name}.with_tag_name(#{default_tag.dump}) do |#{name}|")
       append("+'<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
@@ -160,15 +175,22 @@ module Slimi
       append("+'</' << #{name} << '>'")
     end
 
-    def generate(template, &)
+    def generate(template)
       @prefix = unused_prefix(template)
-      @buffer_name = "#{@prefix}buffer"
+      @buffer_name = @options[:outvar] || @options[:buffer] || "#{@prefix}buffer"
       @attributes_name = "#{@prefix}attributes"
-      generate_body(&)
+      save_buffer if save_buffer?
+      generate_body do
+        text(@options[:preamble]) if @options[:preamble]
+        yield
+        text(@options[:postamble]) if @options[:postamble]
+      end
+      restore_buffer if save_buffer?
+      @source
     end
 
     def generate_body
-      ruby("#{@buffer_name} = +''")
+      ruby("#{@buffer_name} = #{initial_buffer}")
       yield
       ruby(@buffer_name)
     end
@@ -178,7 +200,11 @@ module Slimi
     end
 
     def append(expression)
-      ruby("#{@buffer_name} << #{expression}")
+      if @options[:rails]
+        ruby("#{@buffer_name}.safe_concat(#{expression})")
+      else
+        ruby("#{@buffer_name} << #{expression}")
+      end
     end
 
     def text(value)
@@ -186,21 +212,25 @@ module Slimi
     end
 
     def escaped(expression)
-      append("::CGI.escapeHTML((#{expression}\n).to_s)")
+      if @use_html_safe
+        append("::Slimi::Generator.escape((#{expression}\n), true)")
+      else
+        append("::CGI.escapeHTML((#{expression}\n).to_s)")
+      end
     end
 
     def collect_attributes(sort_attrs:)
       @collecting_attributes = true
-      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new")
+      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{attribute_options})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
     end
 
     def literal_attribute(name, value)
-      return dynamic_attribute(name, value.dump) if @collecting_attributes
+      return dynamic_attribute(name, value.inspect) if @collecting_attributes
 
-      text(Generator.attribute(name, value))
+      text(Generator.attribute(name, value, html: @html))
     end
 
     def class_expression(expression)
@@ -216,11 +246,11 @@ module Slimi
     def dynamic_attribute(name, expression)
       return ruby("#{@attributes_name}.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
 
-      append("::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
+      append("::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n), #{attribute_options})")
     end
 
     def collect_splat_attributes(sort_attrs:)
-      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new")
+      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new(#{attribute_options})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
     end
@@ -246,6 +276,31 @@ module Slimi
     end
 
     private
+
+    def attribute_options
+      "html: #{@html}, use_html_safe: #{@use_html_safe}"
+    end
+
+    def initial_buffer
+      return "+''" unless @options[:rails]
+
+      @options[:streaming] ? 'output_buffer || ::ActionView::OutputBuffer.new' : '::ActionView::OutputBuffer.new'
+    end
+
+    def save_buffer?
+      @options[:outvar] || @options[:save_buffer]
+    end
+
+    def save_buffer
+      ruby("#{@prefix}previous = #{@buffer_name} if defined?(#{@buffer_name})")
+      ruby('begin')
+    end
+
+    def restore_buffer
+      ruby('ensure')
+      ruby("#{@buffer_name} = #{@prefix}previous")
+      ruby('end')
+    end
 
     def unused_prefix(template)
       return '_slimi_' unless template.include?('_slimi_')

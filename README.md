@@ -81,9 +81,20 @@ $ echo 'p = 1 + 1' | slimi render
 | `slimi parse`   | Typed syntax tree |
 | `slimi render`  | HTML              |
 
+### Tilt
+
+```ruby
+require 'slimi/tilt'
+
+Tilt['slimi'].new(format: :html) { 'input(disabled value=name)' }.render(Object.new, name: 'A&B')
+# => '<input disabled value="A&amp;B">'
+```
+
+`Slimi::Template` accepts Tilt locals and `outvar`. The default format is XHTML. Set `format: :html` for minimized boolean attributes and HTML void tags. Set `use_html_safe: true` to trust values marked as HTML safe.
+
 ### Rails
 
-The Railtie registers a handler for `.slim` templates. Rails output buffers, HTML safety and template annotations are still being migrated.
+The Railtie registers a handler for `.slim` templates. It writes to the Action View output buffer and respects HTML-safe values. With Rails template annotations enabled, it wraps HTML views in filename comments.
 
 ## Differences from Slim
 

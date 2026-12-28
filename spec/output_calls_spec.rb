@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'slim'
-require 'temple'
 require_relative 'support/slim_examples'
 
 class OutputCallScope
@@ -21,8 +20,8 @@ class OutputCallScope
 end
 
 RSpec.describe 'Output calls', type: :feature do
-  slimi_template = Temple::Templates::Tilt(Slimi::Engine)
-  slim_template = Temple::Templates::Tilt(Slim::Engine)
+  slimi_template = Slimi::Template
+  slim_template = Slim::Template
   markdown = File.read(File.expand_path('../docs/slim_output_calls.md', __dir__), encoding: 'UTF-8', universal_newline: true)
   examples = SlimExamples.new(markdown).read
 

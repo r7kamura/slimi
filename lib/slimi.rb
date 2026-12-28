@@ -39,6 +39,7 @@ module Slimi
   autoload :SplatNode, 'slimi/splat_node'
   autoload :StringNode, 'slimi/string_node'
   autoload :TagNode, 'slimi/tag_node'
+  autoload :Template, 'slimi/tilt'
   autoload :TemplateError, 'slimi/template_error'
   autoload :TextNode, 'slimi/text_node'
 

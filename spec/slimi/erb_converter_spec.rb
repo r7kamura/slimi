@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'erb'
+require 'slim'
+
 RSpec.describe Slimi::ErbConverter do
   describe '#call' do
     subject do
@@ -38,40 +41,13 @@ RSpec.describe Slimi::ErbConverter do
     end
 
     it 'converts Slim into ERB' do
-      is_expected.to eq(<<~'ERB'.delete_suffix("\n"))
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <title>Hello World!</title>
-        <!--Meta tags
+      expect(ERB.new(subject).result).to eq(Slim::Template.new { slim }.render)
+    end
 
-        with long explanatory
-
-        multiline comment-->
-        <meta content="template language" name="description" />
-        <!--Stylesheets-->
-        <link href="style.css" media="screen" rel="stylesheet" type="text/css" />
-        <link href="colors.css" media="screen" rel="stylesheet" type="text/css" />
-        <!--Javascripts-->
-        <script src="jquery.js">
-        </script><script src="jquery.ui.js">
-        </script><!--[if lt IE 9]>
-        <script src="old-ie1.js">
-        </script><script src="old-ie2.js">
-        </script><![endif]--><style type="text/css">
-        body {
-
-          background-color: red;
-
-        }</style>
-        </head><body>
-        <div id="container">
-        <p>Hello
-
-        World!</p>
-        <p><%= ::Temple::Utils.escape_html(("dynamic text with\nnewline")) %>
-        </p></div></body></html>
-      ERB
+    it 'escapes dynamic output and preserves literal ERB delimiters' do
+      erb = described_class.new.call("p= value\n| <% literal %>")
+      expect(erb).to eq("<p><%= ::CGI.escapeHTML((value\n).to_s) %></p><%% literal %>")
+      expect(ERB.new(erb).result_with_hash(value: '<')).to eq('<p>&lt;</p><% literal %>')
     end
   end
 end

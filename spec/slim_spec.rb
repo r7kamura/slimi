@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 require 'json'
-require 'temple'
 require_relative 'support/slim_examples'
 
 RSpec.describe 'Slim' do
-  template = Temple::Templates::Tilt(Slimi::Engine, register_as: 'slimi')
+  template = Slimi::Template
   markdown = File.read(File.expand_path('../docs/slim_specification.md', __dir__), encoding: 'UTF-8', universal_newline: true)
 
   def syntax_tree(node, depth = 0)
