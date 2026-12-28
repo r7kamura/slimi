@@ -35,25 +35,22 @@ module Slimi
       super.tap { @generator.newline if nodes[index].body.empty? }
     end
 
-    def visit_doctype(node)
-      super
-      @generator.newline
-    end
+    def visit_markup(node)
+      case node
+      when HtmlCommentNode
+        @parent_line = node.location.start_line if node.condition
+        super
+        @generator.newline unless node.condition
+      when DoctypeNode
+        super
+        @generator.newline
+      when EmbeddedNode
+        return super unless MarkupCompiler::EMBEDDED_WRAPPERS.key?(node.name)
 
-    def visit_verbatim_comment(node)
-      super
-      @generator.newline
-    end
-
-    def visit_conditional_comment(node)
-      @parent_line = node.location.start_line
-      super
-    end
-
-    def visit_wrapped_embedded(node)
-      @generator.break_after_opening = !inline_embedded_body?(node)
-      super
-      @generator.newline
+        @generator.break_after_opening = node.body.first.content_location.start_line != node.location.start_line
+        super
+        @generator.newline
+      end
     end
   end
 end

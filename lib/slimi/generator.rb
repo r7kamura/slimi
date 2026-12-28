@@ -2,10 +2,12 @@
 
 require 'cgi/escape'
 require 'temple'
-require 'slimi/generator/pretty'
+require 'slimi/pretty_printer'
 
 module Slimi
   class Generator
+    Pretty = PrettyPrinter
+
     MERGE_ATTRS = { 'class' => ' ' }.freeze
 
     class Attributes
@@ -168,7 +170,7 @@ module Slimi
       @options = options
       @merge_attrs = options.fetch(:merge_attrs, MERGE_ATTRS)
       @attr_quote = options.fetch(:attr_quote, '"').to_s
-      @pretty = Pretty.new(options) if options[:pretty]
+      @pretty = PrettyPrinter.new(options) if options[:pretty]
       @html = options[:format] == :html
       @use_html_safe = options.fetch(:use_html_safe, false) == true
       @source = +''
