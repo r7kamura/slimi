@@ -989,6 +989,8 @@ Second</pre>
 
 Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. To compile these blocks, install Tilt and a converter for each engine you use. A missing converter raises `Slimi::Errors::CompileError`. For Markdown interpolation, choose a converter that preserves the interpolation placeholders.
 
+Markdown converters can include placeholders in generated heading IDs. These IDs can change each time Slimi compiles the template. Use an explicit ID such as `# Hello #{name} {#hello}` in Kramdown for stable links.
+
 ### 7.1 Ruby
 
 Use `ruby:` to run several lines of Ruby. The following paragraph prints the result.

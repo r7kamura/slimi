@@ -92,6 +92,7 @@ RSpec.describe 'Slim' do
   ['%slimi0&#37;1%', '%slimi0&#x25;1%', '&#37;slimi0%1%'].each do |literal|
     ['', '/'].each do |prefix|
       it "rejects #{literal} when an unused link drops the interpolation after #{prefix.inspect}" do
+        allow_any_instance_of(Slimi::MarkupCompiler).to receive(:markdown_tag).and_return('0')
         source = "markdown:\n  #{literal}\n\n  [unused]: #{prefix}\#{items.shift}"
         items = %w[A B]
         expect { slimi_template.new { source }.render(Object.new, items: items) }
@@ -102,6 +103,7 @@ RSpec.describe 'Slim' do
   end
 
   it 'rejects a decoded substitute for the second interpolation before evaluating either expression' do
+    allow_any_instance_of(Slimi::MarkupCompiler).to receive(:markdown_tag).and_return('0')
     source = <<~'SLIM'
       markdown:
         #{items.shift} %slimi0&#37;2%
@@ -132,15 +134,19 @@ RSpec.describe 'Slim' do
     expect(items).to eq(%w[C])
   end
 
-  it 'uses the same short heading ID across compilations and inserts values after Markdown conversion' do
-    source = 'markdown: # Hello #{name}'
+  it 'uses distinct short heading IDs for separate blocks and inserts values after conversion' do
+    source = ['markdown: # Hello #{name}'] * 2
     2.times do
-      template = slimi_template.new { source }
-      expect(template.render(Object.new, name: '**Ada**')).to eq("<h1 id=\"hello-slimi01\">Hello **Ada**</h1>\n")
+      template = slimi_template.new { source.join("\n") }
+      html = template.render(Object.new, name: '**Ada**')
+      expect(html).to match(%r{\A(?:<h1 id="hello-slimi[a-z0-9]{1,13}1">Hello \*\*Ada\*\*</h1>\n){2}\z})
+      expect(html.lines.uniq.size).to eq(2)
+      expect(template.render(Object.new, name: '**Ada**')).to eq(html)
     end
   end
 
   it 'skips literal prefixes and preserves decoded lookalikes in Markdown' do
+    allow_any_instance_of(Slimi::MarkupCompiler).to receive(:markdown_tag).and_return('0')
     template = slimi_template.new do
       <<~'SLIM'
         markdown:
@@ -151,11 +157,28 @@ RSpec.describe 'Slim' do
     end
     items = %w[<a> <b> C]
     expect(template.render(Object.new, items: items)).to eq(<<~HTML)
-      <h1 id="hello-slimi11-slimi12">Hello &lt;a&gt; <b></h1>
+      <h1 id="hello-slimi0-1-slimi0-2">Hello &lt;a&gt; <b></h1>
 
       <p>%slimi0% %slimi1%1% %slimi2%1%</p>
     HTML
     expect(items).to eq(%w[C])
+  end
+
+  it 'rejects a link definition that would evaluate the same expression twice' do
+    items = %w[A B]
+    source = "markdown:\n  [a][x] [b][x]\n\n  [x]: /\#{items.shift}"
+    expect { slimi_template.new { source }.render(Object.new, items:) }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
+    expect(items).to eq(%w[A B])
+  end
+
+  %w[asciidoc rdoc textile].each do |engine|
+    it "keeps the v1 heading marker for #{engine}" do
+      renderer = instance_double(Slimi::EmbeddedRenderer)
+      allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
+      allow(renderer).to receive(:render) { |text| text }
+      Slimi.compile("#{engine}: == Hello \#{name}")
+      expect(renderer).to have_received(:render).with('== Hello slimi72a9dd0af9e2124f1f0194b02cfb2dcea9ca2cb3efa033f90288fb25cbe5f09ex1%').once
+    end
   end
 
   it 'converts once at compile time when markers survive' do
@@ -163,7 +186,7 @@ RSpec.describe 'Slim' do
     allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
     allow(renderer).to receive(:render) { |text| text }
     template = slimi_template.new { 'markdown: #{name}' }
-    expect(renderer).to have_received(:render).with(/\A%slimi0%[%+]+1%\z/).once
+    expect(renderer).to have_received(:render).with(/\A%slimi[a-z0-9]+%1%\z/).once
     2.times { template.render(Object.new, name: 'Ada') }
     expect(renderer).to have_received(:render).once
   end
@@ -185,7 +208,7 @@ RSpec.describe 'Slim' do
         numbers.map { |number| "#{marker}#{number}%" }.join
       end
       expect { Slimi.compile('markdown: #{first} #{second}') }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
-      expect(renderer).to have_received(:render).exactly(8).times
+      expect(renderer).to have_received(:render).once
     end
   end
 

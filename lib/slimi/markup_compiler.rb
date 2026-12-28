@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi/escape'
 require 'slimi'
 
 module Slimi
@@ -36,9 +37,6 @@ module Slimi
       cdata: ["\n//<![CDATA[\n", "\n//]]>\n"],
       comment: ["<!--\n", "\n//-->"]
     }.freeze
-
-    MAX_INTERPOLATION_ATTEMPTS = 8
-    PERCENT_MARKER_FORMAT = '%%slimi%d%%'
 
     def initialize(generator, options, format:, attributes:, expression:, &body)
       @generator = generator
@@ -174,57 +172,63 @@ module Slimi
     end
 
     def visit_document_engine(node)
-      marker_format = node.name == 'markdown' ? PERCENT_MARKER_FORMAT : 'slimi%dx'
-      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node), marker_format:) do |text|
+      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node), markdown: node.name == 'markdown') do |text|
         EmbeddedRenderer.new(node.name, @options).render(text)
       end
     end
 
-    def visit_verbatim_text(node, inline:, marker_format: PERCENT_MARKER_FORMAT, &convert)
-      fragments, expressions = verbatim_fragments(node, inline:, marker_format:, &convert)
-      fragments.each_slice(2) do |fragment, index|
-        @generator.content(fragment) if convert || !fragment.empty?
+    def visit_verbatim_text(node, inline:, markdown: false)
+      expressions = []
+      marker = interpolation_marker(node, markdown:, converted: block_given?)
+      text = verbatim_text(node, marker, expressions)
+      text = normalize_content(text, inline:).gsub('\#{', '#{')
+      text = yield text if block_given?
+      verbatim_fragments(text, marker, expressions.size).each_slice(2) do |fragment, index|
+        @generator.content(fragment) if block_given? || !fragment.empty?
         emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
       end
     end
 
-    def verbatim_fragments(node, inline:, marker_format:)
-      interpolation_markers(node, marker_format, converted: block_given?).each do |marker|
-        expressions = []
-        text = normalize_content(verbatim_text(node, marker, expressions), inline:).gsub('\#{', '#{')
-        text = yield text if block_given?
-        return [[text], expressions] if expressions.empty?
+    def verbatim_fragments(text, marker, count)
+      return [text] if count.zero?
 
-        fragments = text.split(/#{::Regexp.escape(marker)}(\d+)%/)
-        numbers = fragments.each_slice(2).filter_map { |_, number| number }
-        return [fragments, expressions] if numbers == (1..expressions.size).map(&:to_s)
-      end
+      fragments = text.split(/#{marker}(\d+)%/)
+      numbers = fragments.each_slice(2).filter_map { |_, number| number }
+      return fragments if numbers == (1..count).map(&:to_s)
 
       raise Errors::CompileError, 'Embedded converter did not preserve interpolation markers'
     end
 
-    def interpolation_markers(node, marker_format, converted:)
-      return [nil] unless node.is_a?(InterpolatedTextNode)
+    def interpolation_marker(node, markdown:, converted:)
+      return unless node.is_a?(InterpolatedTextNode)
 
       text = node.content_location.slice
-      signature = marker_signature(text, marker_format) if converted
-      0.step.lazy.map { |index| format(marker_format, index) }
-       .reject { |marker| text.include?(marker) }
-       .take(MAX_INTERPOLATION_ATTEMPTS)
-       .map { |marker| "#{marker}#{signature}" }
+      return markdown_marker(node, text) if markdown
+
+      if converted
+        require 'digest/sha2'
+
+        return "slimi#{::Digest::SHA256.hexdigest(text)}x"
+      end
+
+      index = 0
+      index += 1 while text.include?("%slimi#{index}%")
+      "%slimi#{index}%"
     end
 
-    def marker_signature(text, marker_format)
-      require 'digest/sha2'
+    def markdown_marker(node, text)
+      tag = markdown_tag(node)
+      decoded = ::CGI.unescapeHTML(text)
+      tag += '-' while decoded.include?("%slimi#{tag}%")
+      "%slimi#{tag}%"
+    end
 
-      digest = ::Digest::SHA256.digest(text)
-      return "#{digest.unpack1('H*')}x" unless marker_format == PERCENT_MARKER_FORMAT
-
-      digest.unpack1('B*').tr('01', '%+')
+    def markdown_tag(node)
+      node.object_id.abs.to_s(36)
     end
 
     def verbatim_text(node, marker, expressions)
-      return node.content_location.slice unless marker
+      return node.content_location.slice unless node.is_a?(InterpolatedTextNode)
 
       node.body.map do |part|
         next part.location.slice unless part.is_a?(InterpolationNode)
