@@ -51,4 +51,4 @@ module Slimi
   end
 end
 
-require_relative 'slimi/railtie' if defined?(Rails)
+require_relative 'slimi/railtie' if defined?(Rails::Railtie)
