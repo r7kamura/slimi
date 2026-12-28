@@ -7,6 +7,10 @@ RSpec.describe Slimi::Compiler do
   describe '#call' do
     [
       '*{} hi',
+      "*{tag: :span}\n  - thing = 42\n= defined?(thing) ? thing : 0",
+      "- thing = 1\n*{tag: :span}\n  - thing = 42\n= thing",
+      "*{tag: :span} id=(thing = 42)\n= thing",
+      "*{tag: :section}\n  *{tag: :span} = (thing = 42)\n  = defined?(thing) ? thing : 0",
       '*{tag: :span} = (_slimi_tag_1 = "hi")',
       '*{tag: :span} _slimi_buffer',
       "*{tag: :section} id=1\n  *{tag: :span} *{title: 2} = (_slimi1_tag_2 = _slimi_tag_1 = 'hi')",

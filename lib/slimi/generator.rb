@@ -139,9 +139,9 @@ module Slimi
     end
 
     class DynamicTagAttributes < SplatAttributes
-      def extract_tag(default_tag)
+      def with_tag_name(default_tag)
         tag = @attributes.delete('tag').to_s
-        tag.empty? ? default_tag : tag
+        yield(tag.empty? ? default_tag : tag)
       end
     end
 
@@ -150,7 +150,7 @@ module Slimi
       name = "#{@prefix}tag_#{@tag_index}"
       ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new")
       yield
-      ruby("#{name} = #{@attributes_name}.extract_tag(#{default_tag.dump})")
+      ruby("#{@attributes_name}.with_tag_name(#{default_tag.dump}) do |#{name}|")
       ruby("#{@buffer_name} << '<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       name
     end

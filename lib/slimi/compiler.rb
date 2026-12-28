@@ -132,6 +132,7 @@ module Slimi
         node.attributes.each { |attribute| visit_splat_attribute(attribute) }
       end
       visit_tag_body(node) { @generator.close_dynamic_tag(name) }
+      @generator.ruby('end')
     end
 
     def visit_tag_body(node, &)
