@@ -120,8 +120,9 @@ module Slimi
       end
 
       def render(sort_attrs:)
-        attributes = sort_attrs ? @attributes.sort : @attributes
-        attributes.map { |name, value| render_attribute(name, value) }.join
+        return @attributes.map { |name, value| render_attribute(name, value) }.join unless sort_attrs
+
+        @attributes.keys.sort!.map! { |name| render_attribute(name, @attributes.fetch(name)) }.join
       end
 
       private
