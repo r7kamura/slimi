@@ -18,6 +18,8 @@ This comparison predates the removal of the CLI, ERB conversion and global setti
 
 ### Known differences
 
+Slimi treats LF (`\n`), CRLF (`\r\n`) and a lone CR (`\r`) as line breaks. Slim 5.2.2 splits lines only at LF and CRLF. For example, given `"div\r  p hi\r"` as a Ruby string, Slimi renders `<div><p>hi</p></div>`. Slim 5.2.2 keeps the carriage returns and treats `p hi` as text inside the `div`.
+
 The default comparison found matching failure stages and template positions. For expanded attributes the comparison uses the template frame, since internal helper frames differ. The two engines raised their own exception classes for 28 syntax errors and one invalid attribute name. See [error handling](slim_guide.md#errors).
 
 A separate set of 1,428 probes produced 1,385 identical HTML results and 43 failures on both sides. Five failures had different exception namespaces.
