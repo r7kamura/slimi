@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'slimi/attribute_merger'
+
 module Slimi
   class Compiler
     module Attributes
@@ -43,6 +45,8 @@ module Slimi
       end
 
       def visit_splat_regular_attribute(attribute)
+        return @generator.literal_attribute(name, attribute.value) if attribute.is_a?(ShorthandAttributeNode)
+
         value = attribute.value
         case value
         when InterpolatedStringNode then @generator.splat_interpolated_attribute(attribute.name, string_expression(attribute))
@@ -53,41 +57,48 @@ module Slimi
       end
 
       def visit_attribute(name, attributes)
-        if attributes.all?(ShorthandAttributeNode) && (name == 'class' || attributes.one?)
-          @generator.literal_attribute(name, attributes.map(&:value).join(' '))
-          return
+        separator = @merge_attrs[name]
+        if attributes.one? && (!separator || attributes.first.value.instance_of?(StringNode))
+          visit_attribute_value(name, attributes.first)
+        elsif attributes.all?(ShorthandAttributeNode) && separator
+          @generator.literal_attribute(name, attributes.map(&:value).join(separator))
+        else
+          merge_attributes(name, attributes, separator)
         end
-
-        if name == 'class' && !literal_class?(attributes)
-          @generator.class_attribute(attributes.map { |attribute| class_expression(attribute) })
-          return
-        end
-
-        if attributes.size > 1 && (separator = @options.dig(:merge_attrs, name))
-          expressions = attributes.map { |attribute| class_expression(attribute) }
-          @generator.dynamic_attribute(name, "[#{expressions.join(', ')}].reject(&:empty?).join(#{separator.dump})", escape: false)
-          return
-        end
-
-        unsupported(attributes.last, 'duplicate attribute') unless attributes.one?
-        visit_attribute_value(name, attributes.first)
       end
 
-      def literal_class?(attributes)
-        attributes.one? && attributes.first.value.instance_of?(StringNode)
+      def merge_attributes(name, attributes, separator)
+        if (values = static_values(attributes))
+          @generator.literal_attribute(name, AttributeMerger.new(@merge_attrs).call(name, values), escape: false)
+          return
+        end
+
+        raise ::Temple::FilterError, "Multiple #{name} attributes specified" unless separator
+
+        expressions = attributes.map { |attribute| merged_expression(attribute, separator) }
+        @generator.dynamic_attribute(name, "[#{expressions.join(', ')}].reject(&:empty?).join(#{separator.dump})", escape: false)
       end
 
-      def class_expression(attribute)
+      def static_values(attributes)
+        return if attributes.one? || !attributes.all? { |attribute| attribute.value.instance_of?(StringNode) }
+
+        values = attributes.map { |attribute| @generator.escaped_static_value(attribute_text(attribute.value), attribute.escape?) }
+        values unless values.any?(&:empty?)
+      end
+
+      def merged_expression(attribute, separator)
         return @generator.escaped_static_value(attribute.value, true).dump if attribute.is_a?(ShorthandAttributeNode)
 
         case attribute.value
         when StringNode then string_expression(attribute)
-        when RubyExpressionNode then @generator.class_expression(attribute.value.ruby_source, attribute.escape?)
+        when RubyExpressionNode then @generator.merged_expression(attribute.value.ruby_source, attribute.escape?, separator)
         else "''"
         end
       end
 
       def visit_attribute_value(name, attribute)
+        return @generator.literal_attribute(name, attribute.value) if attribute.is_a?(ShorthandAttributeNode)
+
         value = attribute.value
         case value
         when InterpolatedStringNode then @generator.dynamic_attribute(name, string_expression(attribute), escape: false)

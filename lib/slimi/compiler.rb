@@ -20,6 +20,7 @@ module Slimi
 
     def initialize(options = {}, generator_class: Generator)
       @options = options
+      @merge_attrs = options.fetch(:merge_attrs, Generator::MERGE_ATTRS)
       @generator_class = generator_class
     end
 

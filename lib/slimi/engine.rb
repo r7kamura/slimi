@@ -1,14 +1,20 @@
 # frozen_string_literal: true
 
+require 'temple'
 require 'slimi'
 require 'slimi/compiler'
 
 module Slimi
   class Engine
+    extend ::Temple::Mixins::ClassOptions
+    extend ::Temple::Mixins::ThreadOptions
+    disable_option_validator!
+    define_options attr_quote: '"', format: :xhtml, pretty: false, sort_attrs: true
+
     attr_reader :options
 
     def initialize(options = {})
-      @options = options
+      @options = Parser.options.to_h.merge(self.class.options, self.class.thread_options || {}, options)
     end
 
     def call(source)

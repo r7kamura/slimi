@@ -2,6 +2,7 @@ PATH
   remote: .
   specs:
     slimi (0.11.0)
+      temple (~> 0.10.0)
       thor
       tilt
 

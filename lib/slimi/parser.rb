@@ -12,6 +12,10 @@ module Slimi
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
     ATTRIBUTE = %r{[^\s"'<>/=()\[\]{}]+}
 
+    def self.options
+      @options ||= { attr_list_delims: DELIMITERS, shortcut: SHORTCUTS.transform_values(&:dup), tabsize: 4 }
+    end
+
     def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', filename: nil, file: nil)
       @source = Source.new(text)
       @scanner = Scanner.new(@source.text)
