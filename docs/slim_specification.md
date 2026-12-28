@@ -12,26 +12,13 @@ Start with the [Slim guide](slim_guide.md) for a walkthrough. The [test suite](.
 
 Compatibility covers syntax, byte-for-byte rendered output and whether and where invalid input fails. Exception names, inheritance, rescue clauses written for Slim and message wording are outside this scope.
 
-The [v1 candidate](https://github.com/r7kamura/slimi/tree/e69018a248bfb2cca316933075b9bac853767fc7) was compared with Slim 5.2.2 separately from the 110 examples below. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
+Slimi at [e69018a](https://github.com/r7kamura/slimi/tree/e69018a248bfb2cca316933075b9bac853767fc7) was compared with Slim 5.2.2 separately from the 110 examples below. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
 
-| Inputs | HTML | Exceptions | Other checks |
-| --- | ---: | ---: | --- |
-| [Upstream tests](https://github.com/slim-template/slim/tree/87c6821/test) | 385 | 38 | 1 ERB, 3 API, 13 CLI |
-| [Regression cases](../spec/support/compare_slim.rb) | 35 | 16 | |
-| Option combinations | 40 | 2 | |
-
-These historical results predate the removal of the CLI, ERB conversion and global engine settings. The 533 cases include the following integrations and extensions. A second pass with explicit settings covered 412 upstream cases and all 93 regression and option cases. The two passes overlap.
-
-- Include (2), logic-less mode (22), smart text (11) and translation (4) were exercised with their extensions loaded. See [extension setup](slim_guide.md#extensions).
-- The embedded tests covered Markdown interpolation and AsciiDoc with converters installed. Slimi now reports an unavailable Tilt engine with `Slimi::Errors::CompileError`.
-- Tilt registration and ten Sinatra cases used the `.slim` extension. The Sinatra comparison registered the Slimi adapter.
-- All 15 Rails cases matched, including `thread_options`. A separate streaming check matched the body and all seven chunks.
+This comparison predates the removal of the CLI, ERB conversion and global settings. It covered Rails and Tilt as well as the [extensions](slim_guide.md#extensions).
 
 ### Known differences
 
-The default comparison found matching failure stages and template positions. For expanded attributes the comparison uses the template frame, since internal helper frames differ. The two engines raised their own exception classes for 28 syntax errors and one invalid attribute name. See [error handling](migration.md#handle-invalid-input).
-
-All 42 CLI invocations agreed on exit status. Help and version output differed twice, traces three times and generated Ruby for compile and Rails eight times. Executing the generated code gave matching results in all 12 checks, including ERB. Compare rendered bytes if you cache generated code.
+The default comparison found matching failure stages and template positions. For expanded attributes the comparison uses the template frame, since internal helper frames differ. The two engines raised their own exception classes for 28 syntax errors and one invalid attribute name. See [error handling](slim_guide.md#errors).
 
 A separate set of 1,428 probes produced 1,385 identical HTML results and 43 failures on both sides. Five failures had different exception namespaces.
 
