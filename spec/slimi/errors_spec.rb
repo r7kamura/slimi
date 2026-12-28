@@ -4,6 +4,14 @@ require 'open3'
 require 'slimi'
 
 RSpec.describe Slimi::Errors do
+  it 'does not expose obsolete syntax errors' do
+    expect(described_class.constants(false)).not_to include(
+      :LineEndingNotFoundError,
+      :UnexpectedIndentationError,
+      :UnexpectedTextAfterClosedTagError
+    )
+  end
+
   it 'supports constructing and subclassing the error classes' do
     expect(described_class::BaseError.superclass).to eq(StandardError)
     expect(described_class::RenderError.superclass).to eq(described_class::BaseError)

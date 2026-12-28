@@ -13,6 +13,10 @@ RSpec.describe Slimi do
     {}
   end
 
+  it 'does not expose the legacy Range class' do
+    expect(described_class.const_defined?(:Range, false)).to be(false)
+  end
+
   [
     [
       'tag with content',

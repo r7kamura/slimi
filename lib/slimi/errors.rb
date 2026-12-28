@@ -46,9 +46,6 @@ module Slimi
     class InvalidEmptyAttributeError < SlimSyntaxError
     end
 
-    class LineEndingNotFoundError < SlimSyntaxError
-    end
-
     class MalformedIndentationError < SlimSyntaxError
     end
 
@@ -56,12 +53,6 @@ module Slimi
     end
 
     class UnexpectedEosError < SlimSyntaxError
-    end
-
-    class UnexpectedIndentationError < SlimSyntaxError
-    end
-
-    class UnexpectedTextAfterClosedTagError < SlimSyntaxError
     end
 
     class UnknownLineIndicatorError < SlimSyntaxError

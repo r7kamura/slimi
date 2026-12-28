@@ -37,7 +37,6 @@ module Slimi
   autoload :PrettyPrinter, 'slimi/pretty_printer'
   autoload :RailsOutput, 'slimi/rails_output'
   autoload :RailsTemplateHandler, 'slimi/rails_template_handler'
-  autoload :Range, 'slimi/range'
   autoload :RubyExpressionNode, 'slimi/ruby_expression_node'
   autoload :RubyNode, 'slimi/ruby_node'
   autoload :RubyScanner, 'slimi/ruby_scanner'
