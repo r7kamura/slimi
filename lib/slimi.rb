@@ -46,6 +46,10 @@ module Slimi
   autoload :TemplateError, 'slimi/template_error'
   autoload :TextNode, 'slimi/text_node'
 
+  def self.compile(source, **options)
+    Compiler.new(options).call(source)
+  end
+
   def self.parse(text, **)
     Parser.new(text, **).parse
   end

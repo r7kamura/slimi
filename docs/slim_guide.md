@@ -117,14 +117,14 @@ See the [specification](slim_specification.md) for exact output and [compatibili
 
 ## Output format
 
-Use a symbol for the format. For XML, pass `format: :xml`. A string such as `"xml"` raises `ArgumentError`. XHTML is the default. HTML minimizes boolean attributes and omits the closing slash on void elements.
+`Slimi.compile` returns Ruby source. Use a symbol for the format. For XML, pass `format: :xml`. A string such as `"xml"` raises `ArgumentError`. XHTML is the default. HTML minimizes boolean attributes and omits the closing slash on void elements.
 
 ```ruby
 require 'slimi'
 
 source = 'input disabled=true'
-p eval(Slimi::Engine.new.call(source))
-p eval(Slimi::Engine.new(format: :html).call(source))
+p eval(Slimi.compile(source))
+p eval(Slimi.compile(source, format: :html))
 ```
 
 ```text
@@ -134,7 +134,7 @@ p eval(Slimi::Engine.new(format: :html).call(source))
 
 ## Extensions
 
-Load extensions before compiling templates. Each one changes engine settings for the process.
+Pass options such as `smart_text: true` to `Slimi.compile` for a single template. Loading any of the extensions below changes `Slimi::Engine` settings for the process.
 
 | Require | Effect |
 | --- | --- |
