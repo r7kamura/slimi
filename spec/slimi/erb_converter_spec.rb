@@ -44,6 +44,36 @@ RSpec.describe Slimi::ErbConverter do
       expect(ERB.new(subject).result).to eq(Slim::Template.new { slim }.render)
     end
 
+    context 'with a helper that returns the block content' do
+      def helper
+        yield
+      end
+
+      let(:unsafe) do
+        '<&'
+      end
+
+      def render(template)
+        ERB.new(described_class.new.call(template)).result(binding)
+      end
+
+      it 'only outputs the escaped helper result' do
+        expect(render("= helper do\n  == unsafe")).to eq('&lt;&amp;')
+      end
+
+      it 'outputs an explicitly unescaped result once' do
+        expect(render("== helper do\n  == unsafe")).to eq('<&')
+      end
+
+      it 'preserves literal ERB delimiters inside the block' do
+        expect(render("== helper do\n  | <% literal %>")).to eq('<% literal %>')
+      end
+
+      it 'keeps nested output in the enclosing capture' do
+        expect(render("= helper do\n  p\n    == helper do\n      == unsafe")).to eq('&lt;p&gt;&lt;&amp;&lt;/p&gt;')
+      end
+    end
+
     it 'escapes dynamic output and preserves literal ERB delimiters' do
       erb = described_class.new.call("p= value\n| <% literal %>")
       expect(erb).to eq("<p><%= ::CGI.escapeHTML((value\n).to_s) %></p><%% literal %>")
