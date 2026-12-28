@@ -48,13 +48,21 @@ module Slimi
         return true if source.start_with?('#') || source.match?(/\A(?:break|next|redo|retry)\b/)
 
         case ::Ripper.sexp(source)
-        in [:program, [[:assign, [:var_field, [:@ident, _, _]], [type, *]]]]
+        in [:program, [[:assign, target, [type, *]]]] if variable_target?(target)
           !%i[assign massign mrhs_add_star mrhs_new_from_args opassign].include?(type)
+        in [:program, [[:opassign, target, [:@op, '||=' | '&&=', _], _]]]
+          variable_target?(target)
+        in [:program, [[:massign, targets, _]]]
+          targets.all? { |target| variable_target?(target) }
         in [:program, [[type, *]]]
           %i[call command command_call method_add_arg method_add_block return return0 vcall].include?(type)
         else
           false
         end
+      end
+
+      def variable_target?(target)
+        target in [:var_field, [:@ident | :@ivar, _, _]]
       end
 
       def visit_case(nodes, index)

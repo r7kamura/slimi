@@ -95,6 +95,13 @@ RSpec.describe Slimi::Compiler do
       end
     end
 
+    it 'evaluates each attribute once and escapes literal classes and dynamic values' do
+      values = [false, '<&', 'unused']
+      source = 'p class="A&B" hidden=values.shift title=values.shift Hello'
+      expect(eval(described_class.new.call(source), binding)).to eq('<p class="A&amp;B" title="&lt;&amp;">Hello</p>')
+      expect(values).to eq(['unused'])
+    end
+
     it 'evaluates each class expression once and captures its value before the next expression' do
       source = 'p.a class=record.call(:b) class=record.call(:c)'
       calls = []

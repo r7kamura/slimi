@@ -7,6 +7,11 @@ RSpec.describe Slimi::Compiler do
   describe '#call' do
     [
       "- cond=nil\noption selected=nil Text\noption selected=cond Text2\n",
+      "- @name = 1\np= @name",
+      "- a ||= 1\np= a",
+      "- x, y = [1, 2]\np= x\np= y",
+      "- x, @y = 1, 2\np= x\np= @y",
+      "p before\n- _slimi_buffer ||= 1\n- x, _slimi1_buffer = [2, 3]\np= _slimi_buffer + x + _slimi1_buffer",
       '- value = nil',
       "- value = '<&>'\np title=value = value",
       "- value = '_slimi_buffer'\np= value",
@@ -59,6 +64,11 @@ RSpec.describe Slimi::Compiler do
     end
 
     {
+      "- @name = values.shift\np= @name\np= @name" => 1,
+      "- a ||= values.shift\n- a ||= values.shift\np= a" => 1,
+      "- a = false\n- a &&= values.shift\np= a" => 0,
+      "- @name = true\n- @name &&= values.shift\np= @name" => 1,
+      "- x, y = values.shift.chars\np= x\np= y" => 1,
       "- value = values.shift\np= value\np= value" => 1,
       "- if false\n  - value = values.shift\np= value" => 0,
       "- if true\n  - value = values.shift\np= value" => 1
@@ -74,7 +84,7 @@ RSpec.describe Slimi::Compiler do
     end
 
     [
-      '- @value = 1',
+      '- @value += 1',
       '- Value = 1',
       '- item.value = 1',
       '- items[0] = 1',
@@ -87,7 +97,8 @@ RSpec.describe Slimi::Compiler do
       '- value = other = 1',
       '- value == 1',
       '- value =~ /a/',
-      '- value, other = pair'
+      '- item.value ||= 1',
+      '- value, items[0] = pair'
     ].each do |source|
       it "rejects #{source.inspect} during compilation" do
         expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /control statement at line 1/)

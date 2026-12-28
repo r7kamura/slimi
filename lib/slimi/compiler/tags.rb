@@ -16,6 +16,7 @@ module Slimi
       end
 
       def render_tag(node)
+        @generator.before_tag(node.name)
         if node.implicit? && node.attributes.first.is_a?(SplatNode)
           visit_dynamic_tag(node)
         else
@@ -40,18 +41,20 @@ module Slimi
         end
 
         @generator.text('>')
+        @generator.enter_tag(node.name)
         if inline_output(node)
           visit_output(node.body, 0)
         else
           visit_body(node.body)
         end
+        @generator.leave_tag(node.name, empty: node.body.all?(SlimCommentNode))
         yield
       end
 
       def with_spaces(markers)
-        @generator.text(' ') if markers.include?('<')
+        @generator.content(' ') if markers.include?('<')
         yield
-        @generator.text(' ') if markers.include?('>')
+        @generator.content(' ') if markers.include?('>')
       end
 
       def inline_output(node)
@@ -79,7 +82,7 @@ module Slimi
           if part.is_a?(InterpolationNode)
             visit(part)
           else
-            @generator.text(unescape_interpolation(indent.normalize(part.content_location.slice)))
+            @generator.content(unescape_interpolation(indent.normalize(part.content_location.slice)))
           end
         end
       end

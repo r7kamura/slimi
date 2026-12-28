@@ -15,11 +15,27 @@ module Slimi
       end
 
       def append(expression)
+        return ruby("#{@capture_buffer} << #{expression}") if @capture_buffer
+
         @source << "<%= #{expression} %>"
       end
 
       def text(value)
+        return append(value.dump.gsub('%>', '%%>')) if @capture_buffer
+
         @source << value.gsub('<%', '<%%')
+      end
+
+      private
+
+      def capture(offset)
+        outer = @capture_buffer
+        @capture_buffer = "#{@prefix}capture_#{offset}"
+        ruby("#{@capture_buffer} = +''")
+        yield
+        ruby(@capture_buffer)
+      ensure
+        @capture_buffer = outer
       end
     end
 
