@@ -12,8 +12,12 @@ RSpec.describe Slimi::RailsTemplateHandler do
     { safe: '<em>&</em>'.html_safe, unsafe: '<&' }
   end
 
+  let(:settings) do
+    {}
+  end
+
   let(:template) do
-    ActionView::Template.new(source, 'show.slim', described_class.new, format: :html, locals: locals.keys)
+    ActionView::Template.new(source, 'show.slim', described_class.new(**settings), format: :html, locals: locals.keys)
   end
 
   let(:view) do
@@ -30,18 +34,19 @@ RSpec.describe Slimi::RailsTemplateHandler do
     expect(result).to eq(html)
   end
 
-  context 'with scoped engine settings' do
+  context 'with handler options' do
     let(:source) do
       'p@empty title=unsafe Test'
     end
 
+    let(:settings) do
+      { attr_quote: "'", shortcut: { '@' => { attr: 'role' } } }
+    end
+
     it 'applies shortcuts and quoting to the streamed output' do
-      settings = { attr_quote: "'", shortcut: { '@' => { attr: 'role' } } }
       expected = Slim::Engine.with_options(settings) { html }
       chunks = []
-      Slimi::Engine.with_options(settings) do
-        template.render(view, locals, ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk }))
-      end
+      template.render(view, locals, ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk }))
       expect(chunks.join.b).to eq(expected.b)
     end
   end

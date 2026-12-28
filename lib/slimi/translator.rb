@@ -16,12 +16,4 @@ module Slimi
       text
     end
   end
-
-  if defined?(::I18n)
-    Engine.set_options(tr: true, tr_fn: '::Slimi::Translator.i18n_text')
-  elsif defined?(::GetText)
-    Engine.set_options(tr: true, tr_fn: '::GetText._')
-  elsif defined?(::FastGettext)
-    Engine.set_options(tr: true, tr_fn: '::FastGettext::Translation._')
-  end
 end

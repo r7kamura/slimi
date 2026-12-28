@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require 'erb'
 require 'slim'
-require 'slim/erb_converter'
 
-RSpec.describe Slimi::ErbConverter do
+RSpec.describe Slimi::Compiler do
   describe '#call' do
     subject do
       described_class.new.call(slim)
@@ -41,10 +39,8 @@ RSpec.describe Slimi::ErbConverter do
       SLIM
     end
 
-    it 'converts Slim into ERB' do
-      expected = Slim::ERBConverter.new.call(slim)
-      expect(subject).to eq(expected)
-      expect(ERB.new(subject).result).to eq(ERB.new(expected).result)
+    it 'renders a full document like Slim' do
+      expect(eval(subject)).to eq(Slim::Template.new { slim }.render)
     end
 
     context 'with a helper that returns the block content' do
@@ -57,7 +53,7 @@ RSpec.describe Slimi::ErbConverter do
       end
 
       def render(template)
-        ERB.new(described_class.new.call(template)).result(binding)
+        eval(described_class.new.call(template), binding)
       end
 
       it 'only outputs the escaped helper result' do
@@ -78,9 +74,8 @@ RSpec.describe Slimi::ErbConverter do
     end
 
     it 'escapes dynamic output and preserves literal ERB delimiters' do
-      erb = described_class.new.call("p= value\n| <% literal %>")
-      expect(erb).to eq("<p><%= ::Temple::Utils.escape_html((value)) %>\n</p><%% literal %>\n")
-      expect(ERB.new(erb).result_with_hash(value: '<')).to eq("<p>&lt;\n</p><% literal %>\n")
+      source = "p= '<'\n| <% literal %>"
+      expect(eval(described_class.new.call(source))).to eq('<p>&lt;</p><% literal %>')
     end
   end
 end

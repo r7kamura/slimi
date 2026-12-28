@@ -67,6 +67,9 @@ module Slimi
     class UnknownLineIndicatorError < SlimSyntaxError
     end
 
+    class CompileError < BaseError
+    end
+
     class RenderError < BaseError
     end
 

@@ -27,7 +27,7 @@ module Slimi
         @generator.ruby('end')
         return index + 1
       end
-      raise ::Temple::FilterError, 'Explicit end statements are forbidden' if source.match?(/\Aend\b/)
+      raise Errors::CompileError, 'Explicit end statements are forbidden' if source.match?(/\Aend\b/)
 
       case source
       when /\Acase\b/
@@ -150,7 +150,7 @@ module Slimi
       unless CONDITIONAL.match?(source) || BLOCK_END.match?(source)
         return source if node.body.all?(SlimCommentNode)
 
-        raise ::Temple::InvalidExpression, source if source.match?(/\A(?:begin|case|else|elsif|ensure|in|rescue|when)\b/)
+        raise Errors::CompileError, source if source.match?(/\A(?:begin|case|else|elsif|ensure|in|rescue|when)\b/)
 
         source = "#{source} do"
       end

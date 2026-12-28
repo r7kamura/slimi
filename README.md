@@ -1,6 +1,6 @@
 # Slimi
 
-Slimi parses and compiles [Slim](https://github.com/slim-template/slim) templates in Ruby. It tracks the location of embedded Ruby so tools such as [rubocop-slim](https://github.com/r7kamura/rubocop-slim) can inspect the original source.
+Slimi parses and compiles [Slim](https://github.com/slim-template/slim) templates in Ruby. It tracks the location of embedded Ruby so tools can inspect the original source.
 
 ## Trying v1
 
@@ -66,12 +66,12 @@ output.content_location.slice # => "user.name"
 
 ### Rendering
 
-`Slimi::Engine.new(options).call(source)` returns Ruby source. The compiler visits the parsed document and emits Ruby through the generator. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
+`Slimi.compile(source, **options)` returns Ruby source. The compiler visits the parsed document and emits Ruby through the generator. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
 
 ```ruby
 require 'slimi'
 
-ruby = Slimi::Engine.new.call('p = 1 + 1')
+ruby = Slimi.compile('p = 1 + 1')
 eval(ruby) # => "<p>2</p>"
 ```
 
@@ -101,25 +101,9 @@ example.slim: Inconsistent indentation at example.slim:3:2
   ^
 ```
 
-### CLI
-
-The `slimi` command reads a Slim template from STDIN and converts it.
-
-```console
-$ echo 'p = 1 + 1' | bundle exec slimi render
-<p>2</p>
-```
-
-| Command         | Output            |
-| --------------- | ----------------- |
-| `slimi compile` | Ruby              |
-| `slimi erb`     | ERB               |
-| `slimi parse`   | Typed syntax tree |
-| `slimi render`  | HTML              |
-
-The command also accepts Slim-style flags. Use `bundle exec slimi --help` for file arguments, locals and compilation options. See [CLI differences](docs/slim_specification.md#known-differences).
-
 ### Tilt
+
+Add `gem "tilt"` to your Gemfile and run `bundle install` to use the adapter. Parsing, Ruby generation and Rails rendering work without Tilt.
 
 ```ruby
 require 'slimi/tilt'

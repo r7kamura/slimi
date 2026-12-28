@@ -14,7 +14,7 @@ module Slimi
 
       path = find(name)
       path ||= find("#{name}.slim") unless name.match?(/\.slim\z/i)
-      raise ::Temple::FilterError, "Missing include #{name}" unless path
+      raise Errors::CompileError, "Missing include #{name}" unless path
 
       source = ::File.read(path)
       parser = Parser.new(source, **@parser_options)

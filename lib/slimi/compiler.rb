@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'temple/exceptions'
 require 'slimi'
 require 'slimi/attribute_compiler'
 require 'slimi/control_compiler'
@@ -18,10 +17,9 @@ module Slimi
     PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename implicit_text shortcut smart_text splat_prefix].freeze
     VOID_ELEMENTS = %w[area base br col embed hr img input keygen link menuitem meta param source track wbr].freeze
 
-    def initialize(options = {}, generator_class: Generator)
+    def initialize(options = {})
       @options = options
       @smart_text = SmartText.new(options) if options[:smart_text]
-      @generator_class = generator_class
     end
 
     def call(source, sort_attrs: @options.fetch(:sort_attrs, true))
@@ -39,7 +37,7 @@ module Slimi
 
     def compile_document(document, source)
       @attributes = @control = @markup = nil
-      @generator = @generator_class.new(@options.merge(format: @format, xml: @options[:format] == :xml))
+      @generator = Generator.new(@options.merge(format: @format, xml: @options[:format] == :xml))
       @generator.generate(source) do
         initialize_dictionary if @options[:logic_less]
         visit_body(document.body)

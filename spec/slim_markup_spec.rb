@@ -45,11 +45,16 @@ RSpec.describe 'Slim' do
 
   it 'raises instead of dropping a disabled JavaScript engine' do
     source = "javascript:\n  a\n"
-    expect { Slimi::Engine.new(disable_engines: [:javascript]).call(source) }.to raise_error(Temple::FilterError, /javascript is disabled/)
+    expect { Slimi::Engine.new(disable_engines: [:javascript]).call(source) }.to raise_error(Slimi::Errors::CompileError, /javascript is disabled/)
   end
 
   it 'raises instead of dropping an unknown doctype' do
     expect { Slimi::Engine.new.call("doctype unknown\n") }.to raise_error(ArgumentError, /Invalid doctype unknown/)
+  end
+
+  it 'identifies the missing converter when Tilt cannot load it' do
+    allow(Tilt).to receive(:[]).with(:markdown).and_raise(LoadError)
+    expect { Slimi.compile('markdown: Hi') }.to raise_error(Slimi::Errors::CompileError, /Tilt converter for markdown/)
   end
 
   it 'renders Markdown before substituting escaped and raw expressions' do

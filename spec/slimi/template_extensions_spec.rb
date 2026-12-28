@@ -27,7 +27,7 @@ RSpec.describe Slimi::Template do
   end
 
   it 'rejects embedded Ruby in logic-less templates' do
-    expect { described_class.new(logic_less: true) { 'ruby: puts 1' } }.to raise_error(Temple::FilterError)
+    expect { described_class.new(logic_less: true) { 'ruby: puts 1' } }.to raise_error(Slimi::Errors::CompileError)
   end
 
   it 'preserves entities and joins smart text around tags' do
@@ -35,10 +35,8 @@ RSpec.describe Slimi::Template do
     expect(described_class.new(smart_text: true) { source }.render).to eq("<p>Hello &copy; &amp;\nagain\n<b>friend</b>!</p>")
   end
 
-  it 'restores the previous smart text settings after a block' do
-    Slimi::Engine.with_options(smart_text: true) do
-      expect(described_class.new { 'p <&' }.render).to eq('<p>&lt;&amp;</p>')
-    end
+  it 'limits smart text to one template' do
+    expect(described_class.new(smart_text: true) { 'p <&' }.render).to eq('<p>&lt;&amp;</p>')
     expect(described_class.new { 'p <&' }.render).to eq('<p><&</p>')
   end
 
@@ -62,7 +60,8 @@ RSpec.describe Slimi::Template do
       require 'i18n'
       require 'slimi/translator'
       I18n.backend.store_translations(:en, 'Hello' => 'Hi')
-      print Slimi::Template.new { "p Hello\np Missing" }.render
+      abort unless Slimi::Template.new { "p Hello" }.render == "<p>Hello</p>"
+      print Slimi::Template.new(tr: true, tr_fn: '::Slimi::Translator.i18n_text') { "p Hello\np Missing" }.render
     RUBY
     output, errors, status = Open3.capture3(RbConfig.ruby, '-Ilib', '-e', program)
     expect(status).to be_success, errors
@@ -71,6 +70,6 @@ RSpec.describe Slimi::Template do
 
   it 'reports a missing partial only when includes are enabled' do
     expect(described_class.new { 'include missing' }.render).to eq('<include>missing</include>')
-    expect { described_class.new(include_dirs: []) { 'include missing' } }.to raise_error(Temple::FilterError)
+    expect { described_class.new(include_dirs: []) { 'include missing' } }.to raise_error(Slimi::Errors::CompileError)
   end
 end

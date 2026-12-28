@@ -1,23 +1,28 @@
 # frozen_string_literal: true
 
-require 'tilt'
-
 module Slimi
   class EmbeddedRenderer
     def initialize(name, options)
       @name = name.to_sym
-      @options = Embedded.settings(options)
+      @options = options
     end
 
     def render(text)
-      template = ::Tilt[@name]
-      raise ::Temple::FilterError, "Tilt engine #{@name} is not available." unless template
-
-      output = template.new(template_options) { text }.render
+      output = template_class.new(template_options) { text }.render
       stylesheet? ? output.chomp : output
     end
 
     private
+
+    def template_class
+      require 'tilt'
+
+      ::Tilt[@name] || raise(Errors::CompileError, "Tilt engine #{@name} is not available.")
+    rescue ::LoadError => e
+      raise Errors::CompileError, "Install the tilt gem to render #{@name}" if e.path == 'tilt'
+
+      raise Errors::CompileError, "Install a Tilt converter for #{@name} (#{e.message})"
+    end
 
     def template_options
       settings = { default_encoding: 'utf-8' }.merge(@options[@name] || {})
