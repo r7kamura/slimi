@@ -6,6 +6,25 @@ It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run Ru
 
 See the [Slim specification](docs/slim_specification.md) for executable examples and the [syntax tree guide](docs/syntax_tree.md) for the parser API.
 
+## Performance
+
+We compared Slim 5.2.2 and Slimi at [8dfdae8](https://github.com/r7kamura/slimi/tree/8dfdae8) on a [post index](benchmark/templates/typical.slim) with three posts, using Ruby 4.1.0 with YJIT enabled.
+
+```text
+Throughput (higher is faster)
+
+Parse    Slim   █▊                           1.00×
+         Slimi  ██████████▌                  5.92×
+
+Compile  Slim   █▊                           1.00×
+         Slimi  ████████████████████████████ 15.71×
+
+Render   Slim   █▊                           1.00×
+         Slimi  ██▏                          1.21×
+```
+
+Compilation includes parsing. Rendering reuses compiled templates. See [detailed results](docs/performance.md) for all eight templates, the previous Slimi implementation and runs with YJIT disabled.
+
 ## Installation
 
 Install the gem and add to the application's Gemfile by executing:
