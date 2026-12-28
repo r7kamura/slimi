@@ -1,33 +1,40 @@
-# Compare Slim and Slimi
+# Benchmark
 
-From the repository root with Ruby 4.0.10 and a full Git checkout, run:
+These scripts compare Slim and Slimi with the same templates.
 
-```sh
-export BUNDLE_GEMFILE=benchmark/Gemfile
+## Setup
+
+Run this command from the repository root.
+
+```
 bundle install
-bundle exec ruby benchmark/run.rb --check
-bundle exec ruby benchmark/run.rb
 ```
 
-The first run creates a detached worktree in tmp/baseline at the pre-v1
-commit pinned in run.rb. Keep it clean. Each run starts separate Ruby
-processes for Slim, that baseline and the local lib directory, including
-uncommitted edits. All three share the benchmark bundle and the same
-templates and locals. The output includes Ruby, YJIT and engine versions.
+## Run
 
-The quick check parses and compiles each template, prints the rendered
-strings and exits unsuccessfully on any byte difference, including spaces
-and HTML entities. The full run also reports microseconds per call
-(median, minimum, maximum) and median allocated objects per call across
-five batches after one warm-up batch. Run on an idle machine.
+```
+bundle exec ruby benchmark/parse.rb
+bundle exec ruby benchmark/compile.rb
+bundle exec ruby benchmark/render.rb
+```
 
-- parse calls Slimi.parse when available and Parser.new.call otherwise,
-  500 times per batch. The initial untimed call checks for diagnostics
-  from Slimi.parse and stops the run if any are reported.
-- compile calls Slimi.compile when available and Engine.new.call otherwise, 100 times, including parsing.
-- render calls a method built once from the generated Ruby 50,000 times.
-  This includes passing locals and excludes preparing the data.
+Each script reads the files in benchmark/templates in name order. Loading those files is outside the measured section. Templates assign their own values, and both engines use their default options. Before timing, `parse.rb` checks that both parsers accept each template and reports any Slimi diagnostics. `render.rb` checks that both engines produce byte-identical HTML, including spaces and HTML entities.
 
-Each batch uses the monotonic clock and GC.stat with GC enabled. Loop
-and call overhead are included. For a new Slimi API, adapt the entry
-points in measure.rb and keep the baseline calls available.
+## Measurements
+
+Each script uses benchmark-ips to compare iterations per second for each template.
+
+- parse.rb compares Slim::Parser.new.call with Slimi.parse.
+- compile.rb compares Slim::Engine.new.call with Slimi.compile. Both calls include parsing.
+- render.rb compiles each template once, then compares repeated rendering of the compiled methods. Rendering includes building the sample data.
+
+## Templates
+
+- `static.slim` uses only nested tags and literal text.
+- `interpolation.slim` combines Japanese text, arithmetic and a title that needs HTML escaping.
+- `attributes.slim` writes the link attributes on one line.
+- `multiline.slim` splits the same attributes across lines.
+- `dynamic_attributes.slim` passes the same attributes as a Hash at runtime.
+- `control_flow.slim` uses a conditional and a loop.
+- `whitespace.slim` adds spaces on both sides of a link between two text blocks.
+- `typical.slim` renders a three-post index with navigation, a title and numbered posts.

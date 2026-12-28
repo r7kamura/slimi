@@ -1,10 +1,12 @@
 # Performance
 
-These benchmarks compare [Slimi at f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) with Slim 5.2.2 on eight [sample templates](../benchmark/templates).
+These benchmarks compare [Slimi at f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) with Slim 5.2.2 on eight [sample templates](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates).
+
+For a comparison with the current checkout, follow the [benchmark instructions](../benchmark/README.md). The current scripts use benchmark-ips and build sample data inside the templates. The results below use the runner at f7e7acd, which passed prepared data as locals.
 
 Each bar shows Slimi's throughput relative to Slim (1.00×) with the same YJIT setting. Each chart has its own scale. Expand the tables for operations per second.
 
-On the [three-post index](../benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 14.23 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.28 times as many pages per second.
+On the [three-post index](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 14.23 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.28 times as many pages per second.
 
 ## Parse
 
@@ -167,7 +169,7 @@ whitespace           off   1.26×  ███████████████
 
 Temple used Ripper for Ruby expressions. The benchmark bundle does not include the Prism gem, so Temple issues a warning when it tries to load Prism on Ruby 4.1.
 
-The [runner](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/run.rb) started a fresh process for each engine in this order.
+The [archived measurements](https://github.com/r7kamura/slimi/blob/92be5d550c3681e4f010c25b1c4995bcb12ebda7/benchmark/performance.tsv) include an earlier Slimi revision. The [runner](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/run.rb) started a fresh process for each engine in this order.
 
 - `slim` was Slim 5.2.2.
 - `baseline` was Slimi at [50b82e9](https://github.com/r7kamura/slimi/tree/50b82e92815c9f44f26e60c6c6c99d4ff70744ef).
@@ -179,7 +181,9 @@ For each template and operation, the [benchmark](https://github.com/r7kamura/sli
 
 For each run, we took the median time per call across the five timed batches. We converted the median of the five runs to operations per second. Ratios use unrounded rates.
 
-The smallest lead over Slim was 1.06× for [control flow](../benchmark/templates/control_flow.slim) rendering with YJIT enabled. The timing ranges overlap, so the order can vary between runs.
+The smallest lead over Slim was 1.06× for [control flow](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates/control_flow.slim) rendering with YJIT enabled. The timing ranges overlap, so the order can vary between runs.
+
+## Reproduce the results at f7e7acd
 
 To repeat the comparison, use an idle Linux machine with Ruby 4.1.0 and YJIT support. Replace CPU 2 with an available logical CPU if needed. The runner checks out the earlier revision in a detached worktree and compares HTML on every run. Child processes inherit the YJIT setting through `RUBYOPT`.
 
