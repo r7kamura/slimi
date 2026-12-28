@@ -1,24 +1,1566 @@
 # Slim specification
 
-Run `bundle exec rspec spec/slim_spec.rb` to check these examples. Each level-three heading starts an example. A horizontal rule separates examples under the same heading. Local variables and options are JSON objects.
+Run `bundle exec rspec spec/slim_spec.rb` to check these examples. Each level-four heading starts an example. A horizontal rule separates examples under the same heading. Local variables and options are JSON objects.
 
 The renderer receives the final newline of each Slim block. The HTML block's last newline closes the line before the fence. All other whitespace must match exactly.
 
-Engine compiles the typed syntax tree returned by Slimi.parse. Parse errors name its exception within `Slimi::Errors`. Diagnostic gives the single message expected from `Slimi.parse`. Both use the same position marked by 👉👈, removed before parsing. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one. Diagnostics must have zero width at the marker.
+Examples in [Rendering](#rendering) compare both Slim 5.2.2 and Slimi with the expected HTML byte for byte. A single blank line in an HTML block represents empty output.
 
-Every successful parse checks the rendered HTML. Legacy rendering records the historical error for comparison.
-
-Each successful parse must match the entire Syntax tree. Two spaces indicate one level of nesting. Names omit the Slimi namespace and Node suffix. Tags show their name. Other children show their source slice as a JSON string.
+Each example in [Syntax trees](#syntax-trees) must match both the HTML rendered by Slimi and the entire syntax tree. Legacy rendering records the historical error for comparison. Two spaces indicate one level of nesting. Names omit the Slimi namespace and Node suffix. Tags show their name. Other children show their source slice as a JSON string.
 
 Interpolations lists pairs in tree order. Each pair describes the full interpolation and its Ruby content as `[text, start, end]` with zero-based byte offsets into the Slim block and an exclusive end. Omitting this section means no interpolations.
 
 Ruby ranges lists `[text, start, end]` for each Ruby expression and splat in tree order, using the same offsets. Omitting this section skips that check.
 
+[Diagnostics](#diagnostics) check both parsing and compilation. The Diagnostic block gives the single message expected from `Slimi.parse`. Parse errors names the exception raised by the compiler within `Slimi::Errors`. The reader removes ???? before parsing. The diagnostic must have zero width at that position. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one.
+
 Slim uses bare tag names where Haml uses a percent sign. Slim's `<>` adds spaces outside a tag.
 
-## Elements
+## Rendering
 
-### Nested tags and inline text
+### Attribute interpolation
+
+#### Nested Ruby quotes and interpolation inside a quoted attribute
+
+Slim
+
+```slim
+span title="Page #{"#{2 + 3}" + " of 8"}!"
+```
+
+HTML
+
+```html
+<span title="Page 5 of 8!"></span>
+```
+
+### Escaping
+
+The attribute operator controls the literal text. With `=`, a literal ampersand becomes `&amp;`. With `==`, the literal `&amp;` stays intact. In both cases, `#{...}` escapes the interpolated value once and `#{{...}}` inserts it verbatim. The last example deliberately produces invalid HTML to show the raw quote.
+
+#### Escaped interpolation with either attribute operator
+
+Slim
+
+```slim
+span title="A&#{'"<&>'}" data-label=="A&amp;#{'"<&>'}"
+```
+
+HTML
+
+```html
+<span data-label="A&amp;&quot;&lt;&amp;&gt;" title="A&amp;&quot;&lt;&amp;&gt;"></span>
+```
+
+#### Raw interpolation with either attribute operator
+
+Slim
+
+```slim
+span title="A&#{{'"<&>'}}" data-label=="A&amp;#{{'"<&>'}}"
+```
+
+HTML
+
+```html
+<span data-label="A&amp;"<&>" title="A&amp;"<&>"></span>
+```
+
+### Slim comments
+
+A Slim comment `/` omits its nested body from HTML. An HTML comment `/!` keeps nested lines as comment text. An IE conditional comment `/[...]` renders nested tags inside `<!--[...]>...<![endif]-->`. A sibling after any of these comments stays outside the comment.
+
+#### Nested tag omitted by a Slim comment
+
+Slim
+
+```slim
+h1 Title
+/ skip this
+  em Hidden
+aside After
+```
+
+HTML
+
+```html
+<h1>Title</h1><aside>After</aside>
+```
+
+#### Nested line kept as HTML comment text
+
+Slim
+
+```slim
+h1 Title
+/! Keep this
+  em Hidden
+aside After
+```
+
+HTML
+
+```html
+<h1>Title</h1><!--Keep this
+em Hidden--><aside>After</aside>
+```
+
+#### Nested tag kept inside an IE conditional comment
+
+Slim
+
+```slim
+/[ if IE ]
+  strong Old
+p After
+```
+
+HTML
+
+```html
+<!--[if IE]><strong>Old</strong><![endif]--><p>After</p>
+```
+
+### Condition with a when string
+
+A string `'when'` inside an `unless` condition is Ruby, not a `case`/`when` branch. When the `unless` condition is true, the following body renders after the body of the preceding `if`. When it is false, that body is skipped. Spaces after the text pipe stay in the HTML, including a leading space on the body that continues from the preceding `if`.
+
+#### Original unless with a when string in the condition
+
+Slim
+
+```slim
+- if true
+  | Hello
+
+- unless 'when' == nil
+  |  world
+```
+
+HTML
+
+```html
+Hello world
+```
+
+#### True unless keeps the spaced body after the first if
+
+Slim
+
+```slim
+- if show_first
+  | Hello
+
+- unless 'when' == missing
+  |  world
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":true,"missing":null}
+```
+
+HTML
+
+```html
+Hello world<footer>Next</footer>
+```
+
+#### False unless skips the spaced body after the first if
+
+Slim
+
+```slim
+- if show_first
+  | Hello
+
+- unless 'when' == 'when'
+  |  world
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":true}
+```
+
+HTML
+
+```html
+Hello<footer>Next</footer>
+```
+
+#### False first if keeps the leading space of the following body
+
+Slim
+
+```slim
+- if show_first
+  | Hello
+
+- unless 'when' == missing
+  |  world
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":false,"missing":null}
+```
+
+HTML
+
+```html
+ world<footer>Next</footer>
+```
+
+#### Body without an extra space joins Hello and world
+
+Slim
+
+```slim
+- if true
+  | Hello
+
+- unless 'when' == nil
+  | world
+```
+
+HTML
+
+```html
+Helloworld
+```
+
+### Slim consecutive conditions
+
+Two `if` lines nested in the same tag are evaluated separately. When both conditions are true, both bodies render in order. A false condition skips only its own body. A sibling after the two conditions stays after whichever bodies rendered. Nested `if`/`else` is out of scope.
+
+#### Original consecutive conditionals
+
+Slim
+
+```slim
+div
+  - if show_first? true
+      p The first paragraph
+  - if show_first? true
+      p The second paragraph
+```
+
+HTML
+
+```html
+<div><p>The first paragraph</p><p>The second paragraph</p></div>
+```
+
+#### Both local conditions true keep both paragraphs and the following siblings
+
+Slim
+
+```slim
+div
+  - if show_first
+    p The first paragraph
+  - if show_second
+    p The second paragraph
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":true,"show_second":true}
+```
+
+HTML
+
+```html
+<div><p>The first paragraph</p><p>The second paragraph</p><span>After</span></div><footer>Next</footer>
+```
+
+#### First true and second false keep the first paragraph and the following siblings
+
+Slim
+
+```slim
+div
+  - if show_first
+    p The first paragraph
+  - if show_second
+    p The second paragraph
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":true,"show_second":false}
+```
+
+HTML
+
+```html
+<div><p>The first paragraph</p><span>After</span></div><footer>Next</footer>
+```
+
+#### First false and second true keep the second paragraph and the following siblings
+
+Slim
+
+```slim
+div
+  - if show_first
+    p The first paragraph
+  - if show_second
+    p The second paragraph
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":false,"show_second":true}
+```
+
+HTML
+
+```html
+<div><p>The second paragraph</p><span>After</span></div><footer>Next</footer>
+```
+
+#### Both local conditions false keep only the following siblings
+
+Slim
+
+```slim
+div
+  - if show_first
+    p The first paragraph
+  - if show_second
+    p The second paragraph
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"show_first":false,"show_second":false}
+```
+
+HTML
+
+```html
+<div><span>After</span></div><footer>Next</footer>
+```
+
+### Slim control loop
+
+A control line such as `- 3.times` repeats the nested body. The `do` keyword is optional. A sibling after the loop stays outside the repeated body, including when the loop runs zero times.
+
+#### Nested tags repeated by times with do
+
+Slim
+
+```slim
+section
+  - 3.times do
+    em Item
+  p After
+```
+
+HTML
+
+```html
+<section><em>Item</em><em>Item</em><em>Item</em><p>After</p></section>
+```
+
+#### Nested tags repeated by times without do
+
+Slim
+
+```slim
+section
+  - 3.times
+    em Item
+  p After
+```
+
+HTML
+
+```html
+<section><em>Item</em><em>Item</em><em>Item</em><p>After</p></section>
+```
+
+#### Following sibling after zero iterations with do
+
+Slim
+
+```slim
+section
+  - 0.times do
+    em Item
+  p After
+```
+
+HTML
+
+```html
+<section><p>After</p></section>
+```
+
+#### Following sibling after zero iterations without do
+
+Slim
+
+```slim
+section
+  - 0.times
+    em Item
+  p After
+```
+
+HTML
+
+```html
+<section><p>After</p></section>
+```
+
+### Slim empty conditions
+
+An `if` or `unless` with no nested body renders nothing. An `if` whose only nested line is a Slim comment also renders nothing. A sibling after any of these branches stays in the HTML. The same branch without that sibling renders the empty string.
+
+#### Empty if before a following sibling
+
+Slim
+
+```slim
+- if visible
+aside After
+```
+
+Local variables
+
+```json
+{"visible":true}
+```
+
+HTML
+
+```html
+<aside>After</aside>
+```
+
+#### Empty if without a sibling
+
+Slim
+
+```slim
+- if visible
+```
+
+Local variables
+
+```json
+{"visible":true}
+```
+
+HTML
+
+```html
+
+```
+
+#### Empty unless before a following sibling
+
+Slim
+
+```slim
+- unless hidden
+aside After
+```
+
+Local variables
+
+```json
+{"hidden":true}
+```
+
+HTML
+
+```html
+<aside>After</aside>
+```
+
+#### Empty unless without a sibling
+
+Slim
+
+```slim
+- unless hidden
+```
+
+Local variables
+
+```json
+{"hidden":true}
+```
+
+HTML
+
+```html
+
+```
+
+#### Comment-only if before a following sibling
+
+Slim
+
+```slim
+- if visible
+  / skip this
+aside After
+```
+
+Local variables
+
+```json
+{"visible":true}
+```
+
+HTML
+
+```html
+<aside>After</aside>
+```
+
+#### Comment-only if without a sibling
+
+Slim
+
+```slim
+- if visible
+  / skip this
+```
+
+Local variables
+
+```json
+{"visible":true}
+```
+
+HTML
+
+```html
+
+```
+
+### Slim empty output if
+
+An output `if` with no nested body renders nothing. An output `if` whose only nested line is a Slim comment also renders nothing. A sibling after either of these lines stays in the HTML. The same output `if` without that sibling renders the empty string.
+
+#### Empty output if before a following sibling
+
+Slim
+
+```slim
+= if ready
+footer Next
+```
+
+Local variables
+
+```json
+{"ready":true}
+```
+
+HTML
+
+```html
+<footer>Next</footer>
+```
+
+#### Empty output if without a sibling
+
+Slim
+
+```slim
+= if ready
+```
+
+Local variables
+
+```json
+{"ready":true}
+```
+
+HTML
+
+```html
+
+```
+
+#### Comment-only output if before a following sibling
+
+Slim
+
+```slim
+= if ready
+  / omitted
+footer Next
+```
+
+Local variables
+
+```json
+{"ready":true}
+```
+
+HTML
+
+```html
+<footer>Next</footer>
+```
+
+#### Comment-only output if without a sibling
+
+Slim
+
+```slim
+= if ready
+  / omitted
+```
+
+Local variables
+
+```json
+{"ready":true}
+```
+
+HTML
+
+```html
+
+```
+
+### Escaped output quotes
+
+Inside a tag, `=` preserves newlines in a Ruby string and escapes HTML tags and quotes.
+
+#### Double quotes after a newline
+
+Slim
+
+```slim
+pre = "Status:\n<em>\"Ready\"</em>"
+```
+
+HTML
+
+```html
+<pre>Status:
+&lt;em&gt;&quot;Ready&quot;&lt;/em&gt;</pre>
+```
+
+#### Single quotes around a multiline string
+
+Slim
+
+```slim
+p = "'<b>First</b>\nLast'"
+```
+
+HTML
+
+```html
+<p>&#39;&lt;b&gt;First&lt;/b&gt;
+Last&#39;</p>
+```
+
+### Slim identifier ending in do
+
+A Ruby identifier that ends in `do` is not a block. Assignment, output, and non-output references keep that name intact. A sibling after any of these lines stays outside a block.
+
+#### Original variable ending in do
+
+Slim
+
+```slim
+- appelido=10
+p= appelido
+- appelido
+```
+
+HTML
+
+```html
+<p>10</p>
+```
+
+#### Assignment and output of a variable ending in do
+
+Slim
+
+```slim
+- credo = 10
+p= credo
+aside After
+```
+
+HTML
+
+```html
+<p>10</p><aside>After</aside>
+```
+
+#### Non-output reference of a variable ending in do
+
+Slim
+
+```slim
+- lido = "kept"
+- lido
+p After
+```
+
+HTML
+
+```html
+<p>After</p>
+```
+
+#### Assignment, output, and non-output reference before following siblings
+
+Slim
+
+```slim
+section
+  - todo = 7
+  p= todo
+  - todo
+  span After
+footer Next
+```
+
+HTML
+
+```html
+<section><p>7</p><span>After</span></section><footer>Next</footer>
+```
+
+### Slim comments, doctypes and embedded engines
+
+A Slim comment `/` omits its nested body from HTML. An HTML comment `/!` keeps nested lines as comment text and consumes at most one space after `/!`. An IE conditional comment `/[...]` renders nested tags inside `<!--[...]>...<![endif]-->`. A sibling after any of these comments stays outside the comment.
+
+`doctype` writes a declaration for the current `format`. The default format is `:xhtml`. `javascript:` and `css:` wrap the nested text in `script` or `style`. The colon may follow optional spaces, and the rest of the header line is the first body line, as in `javascript:alert(1)`. Attributes, including delimiter forms such as `javascript[type="module"]:`, are copied onto that tag. The body may start on the same line after that colon. Nested lines keep their relative indentation after the common indent is removed. `#{...}` is interpolated and HTML-escaped. `ruby:` inserts the nested Ruby into the generated template. `markdown:` needs a Tilt Markdown engine. `coffee:`, `sass:` and other engines that this parser does not treat as embedded blocks raise a parse error. `enable_engines`, `disable_engines` and `js_wrapper` change embedded output. An unknown doctype, a disabled engine, or Markdown interpolation is rejected instead of being omitted.
+
+#### Extra space kept in an HTML comment
+
+Slim
+
+```slim
+/!  Hello
+```
+
+HTML
+
+```html
+<!-- Hello-->
+```
+
+#### Interpolated HTML comment
+
+Slim
+
+```slim
+/! Hello #{name}
+```
+
+Local variables
+
+```json
+{"name":"<Ada>"}
+```
+
+HTML
+
+```html
+<!--Hello &lt;Ada&gt;-->
+```
+
+#### HTML5 doctype
+
+Slim
+
+```slim
+doctype html
+html
+  body Hi
+```
+
+HTML
+
+```html
+<!DOCTYPE html><html><body>Hi</body></html>
+```
+
+#### Strict doctype in the default XHTML format
+
+Slim
+
+```slim
+doctype strict
+```
+
+HTML
+
+```html
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+```
+
+#### Inline JavaScript after the colon
+
+Slim
+
+```slim
+javascript:alert(1)
+```
+
+HTML
+
+```html
+<script>alert(1)</script>
+```
+
+#### Space before the embedded colon
+
+Slim
+
+```slim
+javascript :
+  alert(1)
+```
+
+HTML
+
+```html
+<script>alert(1)</script>
+```
+
+#### Nested JavaScript keeps relative indentation
+
+Slim
+
+```slim
+javascript:
+  if (a) {
+    b
+  }
+```
+
+HTML
+
+```html
+<script>if (a) {
+  b
+}</script>
+```
+
+#### JavaScript interpolation is HTML-escaped
+
+Slim
+
+```slim
+javascript:
+  alert(#{name})
+```
+
+Local variables
+
+```json
+{"name":"<Ada>"}
+```
+
+HTML
+
+```html
+<script>alert(&lt;Ada&gt;)</script>
+```
+
+#### JavaScript attributes including a delimiter form
+
+Slim
+
+```slim
+javascript[type="module"]:
+  foo
+```
+
+HTML
+
+```html
+<script type="module">foo</script>
+```
+
+#### Inline JavaScript after delimited attributes
+
+Slim
+
+```slim
+javascript[type="module"]:foo
+```
+
+HTML
+
+```html
+<script type="module">foo</script>
+```
+
+#### CSS with a type attribute
+
+Slim
+
+```slim
+css type="a":
+  b
+```
+
+HTML
+
+```html
+<style type="a">b</style>
+```
+
+#### CSS interpolation
+
+Slim
+
+```slim
+css:
+  body { color: #{color}; }
+```
+
+Local variables
+
+```json
+{"color":"red"}
+```
+
+HTML
+
+```html
+<style>body { color: red; }</style>
+```
+
+#### Multi-line Ruby
+
+Slim
+
+```slim
+ruby:
+  a = 1
+  b = 2
+= b
+```
+
+HTML
+
+```html
+2
+```
+
+### Slim nested conditional
+
+An `if`/`else` nested in a tag renders only the selected child. Both branches have content. A sibling after the branch stays after the selected child. Parent attributes stay on the parent. These examples are distinct from a Slim comment between branches and from an empty branch.
+
+#### Original tag with if and else
+
+Slim
+
+```slim
+h3.subtitle
+  - if true
+    a href="#" Title true
+  - else
+    a href="#" Title false
+```
+
+HTML
+
+```html
+<h3 class="subtitle"><a href="#">Title true</a></h3>
+```
+
+#### Else branch with a false condition
+
+Slim
+
+```slim
+h3.subtitle
+  - if false
+    a href="#" Title true
+  - else
+    a href="#" Title false
+```
+
+HTML
+
+```html
+<h3 class="subtitle"><a href="#">Title false</a></h3>
+```
+
+#### Account link selected when the local is true
+
+Slim
+
+```slim
+nav.menu id="site"
+  - if signed_in
+    a href="/account" Account
+  - else
+    a href="/login" Login
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"signed_in":true}
+```
+
+HTML
+
+```html
+<nav class="menu" id="site"><a href="/account">Account</a><span>After</span></nav><footer>Next</footer>
+```
+
+#### Login link selected when signed out
+
+Slim
+
+```slim
+nav.menu id="site"
+  - if signed_in
+    a href="/account" Account
+  - else
+    a href="/login" Login
+  span After
+footer Next
+```
+
+Local variables
+
+```json
+{"signed_in":false}
+```
+
+HTML
+
+```html
+<nav class="menu" id="site"><a href="/login">Login</a><span>After</span></nav><footer>Next</footer>
+```
+
+#### Archive link selected when the local is false
+
+Slim
+
+```slim
+article.card data-id="42"
+  h2 Title
+  - if featured
+    a href="/featured" Featured
+  - else
+    a href="/archive" Archive
+  p After
+```
+
+Local variables
+
+```json
+{"featured":false}
+```
+
+HTML
+
+```html
+<article class="card" data-id="42"><h2>Title</h2><a href="/archive">Archive</a><p>After</p></article>
+```
+
+#### Featured link selected when the local is true
+
+Slim
+
+```slim
+article.card data-id="42"
+  h2 Title
+  - if featured
+    a href="/featured" Featured
+  - else
+    a href="/archive" Archive
+  p After
+```
+
+Local variables
+
+```json
+{"featured":true}
+```
+
+HTML
+
+```html
+<article class="card" data-id="42"><h2>Title</h2><a href="/featured">Featured</a><p>After</p></article>
+```
+
+### Output calls
+
+A Ruby output line can call a method with no arguments, with parentheses, without parentheses, or with keyword arguments. A postfix `if` keeps the call when the condition is true and skips it when the condition is false. The surrounding tag still renders.
+
+#### Original call with no arguments
+
+Slim
+
+```slim
+p
+  = hello_world
+```
+
+HTML
+
+```html
+<p>Hello World from @env</p>
+```
+
+#### Original call after a true postfix if
+
+Slim
+
+```slim
+p
+  = hello_world if true
+```
+
+HTML
+
+```html
+<p>Hello World from @env</p>
+```
+
+#### Original call with parentheses
+
+Slim
+
+```slim
+p
+  = hello_world("Hello Ruby!")
+```
+
+HTML
+
+```html
+<p>Hello Ruby!</p>
+```
+
+#### Original call without parentheses
+
+Slim
+
+```slim
+p
+  = hello_world "Hello Ruby!"
+```
+
+HTML
+
+```html
+<p>Hello Ruby!</p>
+```
+
+#### Original call with a keyword argument
+
+Slim
+
+```slim
+p
+  = hello_world "Hello Ruby!", dummy: "value"
+```
+
+HTML
+
+```html
+<p>Hello Ruby!dummy value</p>
+```
+
+#### Call with no arguments
+
+Slim
+
+```slim
+p
+  = shout
+```
+
+HTML
+
+```html
+<p>Hello</p>
+```
+
+#### True postfix if keeps the call
+
+Slim
+
+```slim
+p
+  = shout if visible
+```
+
+Local variables
+
+```json
+{"visible":true}
+```
+
+HTML
+
+```html
+<p>Hello</p>
+```
+
+#### False postfix if skips the call and keeps the tag
+
+Slim
+
+```slim
+p
+  = shout if visible
+```
+
+Local variables
+
+```json
+{"visible":false}
+```
+
+HTML
+
+```html
+<p></p>
+```
+
+#### Call with parentheses
+
+Slim
+
+```slim
+p
+  = shout("Hi")
+```
+
+HTML
+
+```html
+<p>Hi</p>
+```
+
+#### Call without parentheses
+
+Slim
+
+```slim
+p
+  = shout "Hi"
+```
+
+HTML
+
+```html
+<p>Hi</p>
+```
+
+#### Call with a keyword argument and no parentheses
+
+Slim
+
+```slim
+p
+  = shout "Hi", extra: "!"
+```
+
+HTML
+
+```html
+<p>Hiextra !</p>
+```
+
+#### Call with a keyword argument and parentheses
+
+Slim
+
+```slim
+p
+  = shout("Hi", extra: "!")
+```
+
+HTML
+
+```html
+<p>Hiextra !</p>
+```
+
+### Slim output whitespace
+
+`=>` and `==>` append one trailing space after the output. `=` and `==` do not. A following `!` makes that space visible. Nested output keeps the space inside the parent tag. Output written immediately after a tag puts the space after the closing tag.
+
+#### Nested escaped output with a trailing space
+
+Slim
+
+```slim
+section
+  => greeting
+  | !
+```
+
+Local variables
+
+```json
+{"greeting":"Hi & bye"}
+```
+
+HTML
+
+```html
+<section>Hi &amp; bye !</section>
+```
+
+#### Nested escaped output without a trailing space
+
+Slim
+
+```slim
+section
+  = greeting
+  |!
+```
+
+Local variables
+
+```json
+{"greeting":"Hi & bye"}
+```
+
+HTML
+
+```html
+<section>Hi &amp; bye!</section>
+```
+
+#### Escaped output with a trailing space after a tag
+
+Slim
+
+```slim
+aside=> greeting
+| !
+```
+
+Local variables
+
+```json
+{"greeting":"Hi & bye"}
+```
+
+HTML
+
+```html
+<aside>Hi &amp; bye</aside> !
+```
+
+#### Escaped output without a trailing space after a tag
+
+Slim
+
+```slim
+aside= greeting
+|!
+```
+
+Local variables
+
+```json
+{"greeting":"Hi & bye"}
+```
+
+HTML
+
+```html
+<aside>Hi &amp; bye</aside>!
+```
+
+#### Nested raw output with a trailing space
+
+Slim
+
+```slim
+section
+  ==> snippet
+  | !
+```
+
+Local variables
+
+```json
+{"snippet":"<i>Hi</i>"}
+```
+
+HTML
+
+```html
+<section><i>Hi</i> !</section>
+```
+
+#### Nested raw output without a trailing space
+
+Slim
+
+```slim
+section
+  == snippet
+  |!
+```
+
+Local variables
+
+```json
+{"snippet":"<i>Hi</i>"}
+```
+
+HTML
+
+```html
+<section><i>Hi</i>!</section>
+```
+
+#### Raw output with a trailing space after a tag
+
+Slim
+
+```slim
+aside==> snippet
+| !
+```
+
+Local variables
+
+```json
+{"snippet":"<i>Hi</i>"}
+```
+
+HTML
+
+```html
+<aside><i>Hi</i></aside> !
+```
+
+#### Raw output without a trailing space after a tag
+
+Slim
+
+```slim
+aside== snippet
+|!
+```
+
+Local variables
+
+```json
+{"snippet":"<i>Hi</i>"}
+```
+
+HTML
+
+```html
+<aside><i>Hi</i></aside>!
+```
+
+### Text interpolation
+
+#### Quoted interpolation on the same line as the pipe
+
+Slim
+
+```slim
+p
+  | Track "#{2 + 3}"
+```
+
+HTML
+
+```html
+<p>Track "5"</p>
+```
+
+#### Quoted interpolation on the line after the pipe
+
+Slim
+
+```slim
+p
+  |
+    Track "#{2 + 3}"
+```
+
+HTML
+
+```html
+<p>Track "5"</p>
+```
+
+#### Escaped interpolation at the start of tag text
+
+Slim
+
+```slim
+p #{2 + 3} tracks
+p \#{2 + 3} tracks
+```
+
+HTML
+
+```html
+<p>5 tracks</p><p>#{2 + 3} tracks</p>
+```
+
+#### Escaped interpolation in the middle of tag text
+
+Slim
+
+```slim
+p Play #{2 + 3} tracks
+p Play \#{2 + 3} tracks
+```
+
+HTML
+
+```html
+<p>Play 5 tracks</p><p>Play #{2 + 3} tracks</p>
+```
+
+## Syntax trees
+
+### Elements
+
+#### Nested tags and inline text
 
 Slim
 
@@ -42,7 +1584,7 @@ HTML
 <section><p>Hello</p></section>
 ```
 
-### Implicit div with an id and a class
+#### Implicit div with an id and a class
 
 Slim
 
@@ -66,7 +1608,7 @@ HTML
 <div class="note" id="main">Hi</div>
 ```
 
-### Preserving attribute order
+#### Preserving attribute order
 
 Slim
 
@@ -98,7 +1640,7 @@ HTML
 <p title="Hi" id="greeting">Hello</p>
 ```
 
-### Literal and Ruby attributes
+#### Literal and Ruby attributes
 
 Slim
 
@@ -130,7 +1672,7 @@ HTML
 <a href="/?a&amp;b" title="Read">Go</a>
 ```
 
-### Interpolation after multibyte characters
+#### Interpolation after multibyte characters
 
 Slim
 
@@ -166,7 +1708,7 @@ HTML
 <p>日本&lt;b&gt;&amp;</p>
 ```
 
-### Repeated interpolation after multibyte characters
+#### Repeated interpolation after multibyte characters
 
 Slim
 
@@ -207,7 +1749,7 @@ HTML
 <p>日本AとA</p>
 ```
 
-### Escaped and raw output
+#### Escaped and raw output
 
 Slim
 
@@ -238,7 +1780,7 @@ HTML
 <p>&lt;b&gt;Hi&lt;/b&gt;</p><p><b>Hi</b></p>
 ```
 
-### Spaces around a link
+#### Spaces around a link
 
 Slim
 
@@ -274,7 +1816,7 @@ HTML
 <p>Read <a href="/">here</a> today</p>
 ```
 
-### A Slim comment between branches
+#### A Slim comment between branches
 
 Slim
 
@@ -348,9 +1890,9 @@ HTML
 <p>yes</p>
 ```
 
-## HTML attributes
+### HTML attributes
 
-### Ternary operation in an interpolated attribute
+#### Ternary operation in an interpolated attribute
 
 Slim
 
@@ -387,7 +1929,7 @@ HTML
 <p id="shown">1337</p>
 ```
 
-### Ternary operation in a Ruby attribute
+#### Ternary operation in a Ruby attribute
 
 Slim
 
@@ -423,7 +1965,7 @@ HTML
 <p id="shown">1337</p>
 ```
 
-### Class merging that skips a nil value
+#### Class merging that skips a nil value
 
 Slim
 
@@ -458,7 +2000,7 @@ HTML
 <div class="alpha beta gamma">Test it</div>
 ```
 
-### Class merging that skips an empty static class
+#### Class merging that skips an empty static class
 
 Slim
 
@@ -487,7 +2029,7 @@ HTML
 <div class="alpha beta gamma">Test it</div>
 ```
 
-### Boolean attributes omitted for nil
+#### Boolean attributes omitted for nil
 
 Slim
 
@@ -524,7 +2066,7 @@ HTML
 <option>Text</option><option>Text2</option>
 ```
 
-### Boolean attribute kept as a string
+#### Boolean attribute kept as a string
 
 Slim
 
@@ -548,7 +2090,7 @@ HTML
 <option selected="selected">Text</option>
 ```
 
-### Class merging from arrays and comma-separated Ruby
+#### Class merging from arrays and comma-separated Ruby
 
 Slim
 
@@ -585,7 +2127,7 @@ HTML
 <div class="alpha beta gamma delta true false"></div><div class="alpha beta gamma"></div>
 ```
 
-### Splat after an id shortcut
+#### Splat after an id shortcut
 
 Slim
 
@@ -621,7 +2163,7 @@ HTML
 <div a="The letter a" b="The letter b" id="myid">This is my title</div>
 ```
 
-### Splat after a class shortcut
+#### Splat after a class shortcut
 
 Slim
 
@@ -657,7 +2199,7 @@ HTML
 <div a="The letter a" b="The letter b" class="myclass">This is my title</div>
 ```
 
-### Splat after id and class shortcuts
+#### Splat after id and class shortcuts
 
 Slim
 
@@ -694,7 +2236,7 @@ HTML
 <div a="The letter a" b="The letter b" class="myclass" id="myid">This is my title</div>
 ```
 
-### Splat merging with a class shortcut
+#### Splat merging with a class shortcut
 
 Slim
 
@@ -732,7 +2274,7 @@ HTML
 <div a="The letter a" b="The letter b" class="myclass secondclass x y z" id="myid">This is my title</div>
 ```
 
-### Splat merging with arrays on an implicit div
+#### Splat merging with arrays on an implicit div
 
 Slim
 
@@ -769,7 +2311,7 @@ Legacy rendering
 UnknownLineIndicatorError
 ```
 
-### Splat after a static attribute
+#### Splat after a static attribute
 
 Slim
 
@@ -806,7 +2348,7 @@ HTML
 <h1 a="The letter a" b="The letter b" data-id="123">This is my title</h1>
 ```
 
-### Class merging from true, false, and a splat
+#### Class merging from true, false, and a splat
 
 Slim
 
@@ -850,7 +2392,7 @@ HTML
 <a class="true false"></a><a class="false true"></a><a class="true"></a><a class="false"></a>
 ```
 
-### Empty static name kept and empty class removed
+#### Empty static name kept and empty class removed
 
 Slim
 
@@ -886,7 +2428,7 @@ HTML
 <p data-info="Illudium Q-36" id="marvin" name="">1337</p>
 ```
 
-### Empty dynamic class removed and empty Ruby string kept
+#### Empty dynamic class removed and empty Ruby string kept
 
 Slim
 
@@ -928,7 +2470,7 @@ HTML
 <p data-info="Illudium Q-36" id="marvin" nonempty="">1337</p>
 ```
 
-### Boolean and valued attributes with unusual names
+#### Boolean and valued attributes with unusual names
 
 Slim
 
@@ -960,9 +2502,11 @@ HTML
 <p><img src="img.png" whatsthis?!="" /><img src="img.png" whatsthis?!="wtf" /></p>
 ```
 
-## Syntax errors
+## Diagnostics
 
-### A Haml tag indicator
+### Syntax errors
+
+#### A Haml tag indicator
 
 Slim
 
@@ -982,7 +2526,7 @@ Diagnostic
 Unknown line indicator
 ```
 
-### Missing attribute value
+#### Missing attribute value
 
 Slim
 
@@ -1002,7 +2546,7 @@ Diagnostic
 Expected Ruby expression
 ```
 
-### Inconsistent indentation
+#### Inconsistent indentation
 
 Slim
 
@@ -1024,7 +2568,7 @@ Diagnostic
 Inconsistent indentation
 ```
 
-### Missing value after multibyte characters
+#### Missing value after multibyte characters
 
 Slim
 

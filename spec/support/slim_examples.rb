@@ -17,7 +17,8 @@ class SlimExamples
     'Syntax tree' => 'text'
   }.freeze
 
-  def initialize(markdown)
+  def initialize(markdown, path: '(string)')
+    @path = path
     @input = ::StringIO.new(markdown)
     @examples = {}
   end
@@ -37,7 +38,7 @@ class SlimExamples
   def read_line(line)
     if line.start_with?('#')
       finish_example
-      @heading = line.match(/\A### (\S.*)\z/)&.[](1)
+      @heading = line.match(/\A#### (\S.*)\z/)&.[](1)
     elsif line == '---'
       finish_example
     elsif LANGUAGES.key?(line)
@@ -52,7 +53,7 @@ class SlimExamples
       raise "Missing example heading at line #{@input.lineno}" unless @heading
       raise "Missing separator before Slim at line #{@input.lineno}" if @blocks
 
-      @title = "#{@heading} (docs/slim_specification.md:#{@input.lineno})"
+      @title = "#{@heading} (#{@path}:#{@input.lineno})"
       @blocks = {}
     end
     raise "Missing Slim before #{label} at line #{@input.lineno}" unless @blocks
@@ -72,6 +73,8 @@ class SlimExamples
 
       content << line
     end
+    return content if label == 'HTML' && content == "\n"
+
     raise "Empty #{label} in #{@title}" if content.strip.empty?
 
     content
