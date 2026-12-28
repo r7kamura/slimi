@@ -97,11 +97,10 @@ RSpec.describe Slimi::Parser do
       end
     end
 
-    # rubocop:disable Layout/TrailingWhitespace
     context 'with output code with comma followed by space for line continuation' do
       let(:source) do
         <<~SLIM
-          = label_tag :label, 
+          = label_tag :label,\s
             "Label"
         SLIM
       end
@@ -112,7 +111,6 @@ RSpec.describe Slimi::Parser do
         )
       end
     end
-    # rubocop:enable Layout/TrailingWhitespace
 
     context 'with block expansion' do
       let(:source) do

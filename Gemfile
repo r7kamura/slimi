@@ -6,7 +6,6 @@ source 'https://rubygems.org'
 gemspec
 
 gem 'actionview'
-gem 'benchmark'
 gem 'rake', '~> 13.0'
 gem 'rspec'
 gem 'rubocop'

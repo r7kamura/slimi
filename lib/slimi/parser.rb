@@ -59,13 +59,13 @@ module Slimi
     private
 
     def parse_block
-      return if parse_blank_line
+      return if parse_blank_line?
 
       parse_indent
 
-      parse_html_comment ||
+      parse_html_comment? ||
         parse_html_conditional_comment ||
-        parse_slim_comment_block ||
+        parse_slim_comment_block? ||
         parse_verbatim_text_block ||
         parse_inline_html ||
         parse_code_block ||
@@ -78,9 +78,9 @@ module Slimi
 
     # Parse blank line.
     # @return [Boolean] True if it could parse a blank line.
-    def parse_blank_line
+    def parse_blank_line?
       if @scanner.skip(/[ \t]*(?=\R|$)/)
-        parse_line_ending
+        parse_line_ending?
         true
       else
         false
@@ -142,11 +142,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_tag
-      parse_tag_inner && expect_line_ending
+      parse_tag_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_tag_inner
+    def parse_tag_inner?
       tag_name = parse_tag_name
       if tag_name
         attributes = %i[html attrs] + parse_tag_attribute_shortcuts
@@ -199,7 +199,7 @@ module Slimi
       tag << content
       index = @stacks.size
       @stacks << content
-      parse_tag_inner || syntax_error!(Errors::UnknownLineIndicatorError)
+      parse_tag_inner? || syntax_error!(Errors::UnknownLineIndicatorError)
       @stacks.delete_at(index)
     end
 
@@ -372,7 +372,7 @@ module Slimi
     end
 
     # @return [Boolean]
-    def parse_html_comment
+    def parse_html_comment?
       if @scanner.skip(%r{/![ \t]*})
         text_block = parse_text_block
         text = [:slimi, :text, :verbatim, text_block]
@@ -385,11 +385,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_html_conditional_comment
-      parse_html_conditional_comment_inner && expect_line_ending
+      parse_html_conditional_comment_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_html_conditional_comment_inner
+    def parse_html_conditional_comment_inner?
       if @scanner.skip(%r{/\[\s*(.*?)\s*\][ \t]*(?=\R|$)})
         block = [:multi]
         @stacks.last << [:html, :condcomment, @scanner[1], block]
@@ -401,14 +401,14 @@ module Slimi
     end
 
     # @return [Boolean]
-    def parse_slim_comment_block
+    def parse_slim_comment_block?
       if @scanner.skip(%r{/})
         begin_ = @scanner.charpos
         text = @scanner.scan(/[^\r\n]*/)
         @stacks.last << [:slimi, :comment, begin_, @scanner.charpos, text]
         while !@scanner.eos? && (@scanner.match?(/[ \t]*(?=\R|$)/) || peek_indent > @indents.last)
           @scanner.skip(/[^\r\n]*/)
-          parse_line_ending
+          parse_line_ending?
         end
         true
       else
@@ -418,11 +418,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_verbatim_text_block
-      parse_verbatim_text_block_inner && expect_line_ending
+      parse_verbatim_text_block_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_verbatim_text_block_inner
+    def parse_verbatim_text_block_inner?
       if @scanner.skip(/([|'])([<>]{1,2}(?: |(?=\R|$))| ?)/)
         with_leading_white_space = @scanner[2].include?('<')
         with_trailing_white_space = @scanner[1] == "'" || @scanner[2].include?('>')
@@ -437,11 +437,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_inline_html
-      parse_inline_html_inner && expect_line_ending
+      parse_inline_html_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_inline_html_inner
+    def parse_inline_html_inner?
       if @scanner.match?(/<[^\r\n]*/)
         begin_ = @scanner.charpos
         value = @scanner.matched
@@ -458,11 +458,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_code_block
-      parse_code_block_inner && expect_line_ending
+      parse_code_block_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_code_block_inner
+    def parse_code_block_inner?
       if @scanner.skip(/-/)
         block = [:multi]
         @scanner.skip(/[ \t]+/)
@@ -499,11 +499,11 @@ module Slimi
 
     # @return [Boolean]
     def parse_doctype
-      parse_doctype_inner && expect_line_ending
+      parse_doctype_inner? && expect_line_ending
     end
 
     # @return [Boolean]
-    def parse_doctype_inner
+    def parse_doctype_inner?
       if @scanner.skip(/doctype[ \t]*/)
         @stacks.last << [:html, :doctype, @scanner.scan(/.*/).rstrip]
         true
@@ -519,7 +519,7 @@ module Slimi
 
     # @raise
     def expect_line_ending
-      parse_line_ending || @scanner.eos? || syntax_error!(Errors::LineEndingNotFoundError)
+      parse_line_ending? || @scanner.eos? || syntax_error!(Errors::LineEndingNotFoundError)
     end
 
     # @return [Integer] Indent level.
@@ -550,7 +550,7 @@ module Slimi
     end
 
     # @return [Boolean]
-    def parse_line_ending
+    def parse_line_ending?
       if @scanner.skip(/\r?\n/)
         @stacks.last << [:newline]
         true
