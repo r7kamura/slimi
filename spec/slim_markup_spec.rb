@@ -7,6 +7,32 @@ RSpec.describe 'Slim' do
   slimi_template = Slimi::Template
   slim_template = Slim::Template
 
+  { '/!' => ['<!--', '-->'], 'css:' => ['<style>', '</style>'], 'javascript:' => ['<script>', '</script>'] }.each do |prefix, (opening, closing)|
+    ['let x=#{ "日" };', '#{ "a" }#{ "b" }!', '前\#{skip}#{ "<日>" }#{{ "<本>" }}後'].each do |body|
+      it "renders #{prefix} #{body} like Slim" do
+        source = "#{prefix} #{body}"
+        expect(slimi_template.new { source }.render).to eq(slim_template.new { source }.render)
+      end
+    end
+
+    it "preserves text after quoted braces in #{prefix}" do
+      source = [prefix, '#{ "{" }!#{ "}" }?'].join(' ')
+      expect(slimi_template.new { source }.render).to eq("#{opening}{!}?#{closing}")
+    end
+
+    it "normalizes indentation in #{prefix} while retaining original byte ranges" do
+      source = [prefix, '  前#{ "日" }', '    #{ "本" }!', ''].join("\r\n")
+      expect(slimi_template.new { source }.render).to eq(slim_template.new { source }.render)
+      locations = Slimi.parse(source).document.each_descendant(type: Slimi::InterpolationNode).map(&:content_location)
+      expect(locations.map { |location| source.byteslice(location.start_byte_offset...location.end_byte_offset) }).to eq([' "日" ', ' "本" '])
+    end
+  end
+
+  it 'preserves literal interpolation markers in JavaScript' do
+    source = 'javascript: %slimi0%1%#{ "日" }'
+    expect(slimi_template.new { source }.render).to eq('<script>%slimi0%1%日</script>')
+  end
+
   it 'ignores attributes following a delimited list on a JavaScript block' do
     source = "javascript[type=\"module\"] id=(1 + 1):\n  foo\n"
     html = slimi_template.new { source }.render

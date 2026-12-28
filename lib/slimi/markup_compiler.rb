@@ -171,51 +171,38 @@ module Slimi
     end
 
     def visit_document_engine(node)
-      body = node.body.first
-      marker = "%#{body.object_id.to_s(36)}%"
-      expressions = []
-      text = if body.is_a?(InterpolatedTextNode)
-               body.body.map do |part|
-                 next part.location.slice unless part.is_a?(InterpolationNode)
-
-                 expressions << part
-                 "#{marker}#{expressions.size}%"
-               end.join
-             else
-               body.content_location.slice
-             end
-      text = normalize_content(text, inline: inline_embedded_body?(node))
-      html = EmbeddedRenderer.new(node.name, @options).render(text.gsub('\#{', '#{'))
-      html.split(/#{marker}(\d+)%/).each_slice(2) do |fragment, index|
-        @generator.content(fragment)
-        emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
+      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node)) do |text|
+        EmbeddedRenderer.new(node.name, @options).render(text)
       end
     end
 
     def visit_verbatim_text(node, inline:)
-      emit_verbatim_fragments(normalized_verbatim(node, inline:), interpolation_nodes(node))
-    end
-
-    def interpolation_nodes(node)
-      return [] unless node.is_a?(InterpolatedTextNode)
-
-      node.body.grep(InterpolationNode)
-    end
-
-    def emit_verbatim_fragments(text, interpolations)
-      index = 0
-      remainder = text
-      until remainder.empty?
-        if remainder.start_with?('#{') && interpolations[index]
-          emit_verbatim_interpolation(interpolations.fetch(index))
-          remainder = remainder.byteslice(interpolation_span(remainder), remainder.bytesize)
-          index += 1
-        else
-          fragment = remainder[/\A(?:\\#\{|\\.|[^#\\]|#(?!\{))+/m] || remainder.byteslice(0, 1)
-          @generator.content(fragment.gsub('\#{', '#{'))
-          remainder = remainder.byteslice(fragment.bytesize, remainder.bytesize)
-        end
+      expressions = []
+      marker = interpolation_marker(node.content_location.slice)
+      text = verbatim_text(node, marker, expressions)
+      text = normalize_content(text, inline:).gsub('\#{', '#{')
+      text = yield text if block_given?
+      text.split(/#{marker}(\d+)%/).each_slice(2) do |fragment, index|
+        @generator.content(fragment) if block_given? || !fragment.empty?
+        emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
       end
+    end
+
+    def interpolation_marker(text)
+      index = 0
+      index += 1 while text.include?("%slimi#{index}%")
+      "%slimi#{index}%"
+    end
+
+    def verbatim_text(node, marker, expressions)
+      return node.content_location.slice unless node.is_a?(InterpolatedTextNode)
+
+      node.body.map do |part|
+        next part.location.slice unless part.is_a?(InterpolationNode)
+
+        expressions << part
+        "#{marker}#{expressions.size}%"
+      end.join
     end
 
     def emit_verbatim_interpolation(node)
@@ -224,16 +211,6 @@ module Slimi
       else
         @generator.raw(@expression.call(node))
       end
-    end
-
-    def interpolation_span(text)
-      depth = 0
-      text.each_char.with_index do |char, index|
-        depth += 1 if char == '{'
-        depth -= 1 if char == '}'
-        return index + 1 if depth.zero? && index.positive?
-      end
-      text.bytesize
     end
 
     def normalized_verbatim(node, inline:)
