@@ -40,6 +40,23 @@ RSpec.describe Slimi::RailsTemplateHandler do
       nil
     end
 
+    it 'allows Rails to stream the template' do
+      expect(template.supports_streaming?).to be(true)
+    end
+
+    context 'with a streaming buffer' do
+      let(:source) do
+        'p= "<tag>"'
+      end
+
+      it 'writes escaped HTML to the supplied buffer' do
+        chunks = []
+        output_buffer = ActionView::StreamingBuffer.new(->(chunk) { chunks << chunk })
+        eval(subject, binding)
+        expect(chunks.join).to eq('<p>&lt;tag&gt;</p>')
+      end
+    end
+
     context 'with valid condition' do
       it 'returns Ruby code that returns expected String' do
         result = eval(subject, binding)

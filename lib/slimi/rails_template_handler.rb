@@ -3,6 +3,10 @@
 module Slimi
   # Render Slim template in response to requests from Rails.
   class RailsTemplateHandler
+    def supports_streaming?
+      true
+    end
+
     # @param [ActionView::Template] template
     # @param [String, nil] source
     # @return [String]
