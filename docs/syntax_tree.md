@@ -1,12 +1,14 @@
 # Slim syntax trees
 
-The tree types can be constructed directly. The rendering parser still uses its existing interface.
+Use `Slimi.parse(text)` to inspect a template without executing its Ruby. See the [migration guide](migration.md) for the previous Temple interface.
 
 ## Locations
 
 A Source retains the original String including a leading BOM and CRLF. A Location spans bytes from its start up to but excluding its end. Lines start at one. Byte and character offsets and columns start at zero. Character counts use Ruby String length. CRLF advances one line and occupies two characters.
 
 ```ruby
+require 'slimi'
+
 source = Slimi::Source.new("p 日本\r\np \#{name}")
 name = source.location.byte_subrange(14...18)
 name.slice # => "name"
@@ -21,6 +23,9 @@ Use `source.find_encoding_error` before scanning. It returns a Diagnostic at the
 `children` materializes `each_child`. Both child and descendant iterators return an Enumerator without a block and the receiver with a block. Descendants exclude the receiver and follow depth-first pre-order. Filtering by type still traverses unmatched parents.
 
 ```ruby
+require 'slimi'
+
+document = Slimi.parse("p = name\n").document
 document.each_descendant(type: Slimi::RubyNode) do |node|
   expression = node.content_location
   puts [expression.start_line, expression.start_character_column, expression.slice].inspect

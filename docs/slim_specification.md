@@ -1,5 +1,44 @@
 # Slim specification
 
+Start with the [Slim guide](slim_guide.md) for a walkthrough. The [test suite](../spec/slim_spec.rb) checks 110 examples here.
+
+| Section | Examples | Checks |
+| --- | ---: | --- |
+| [Rendering](#rendering) | 79 | Slim 5.2.2 and Slimi HTML |
+| [Syntax trees](#syntax-trees) | 27 | Slimi HTML, node structure and source ranges |
+| [Diagnostics](#diagnostics) | 4 | Slimi parser diagnostics and compiler exceptions |
+
+## Compatibility with Slim
+
+The [v1 candidate](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) was compared with Slim 5.2.2 separately from the 110 examples below. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
+
+| Inputs | HTML | Exceptions | Other checks |
+| --- | ---: | ---: | --- |
+| [Upstream tests](https://github.com/slim-template/slim/tree/87c6821/test) | 385 | 38 | 1 ERB, 3 API, 13 CLI |
+| [Regression cases](../spec/support/compare_slim.rb) | 35 | 16 | |
+| Option combinations | 40 | 2 | |
+
+The 533 cases include the following integrations and extensions. A second pass with explicit settings covered 412 upstream cases and all 93 regression and option cases. The two passes overlap.
+
+- Include (2), logic-less mode (22), smart text (11) and translation (4) were exercised with their extensions loaded. See [extension setup](slim_guide.md#extensions).
+- The embedded tests covered Markdown interpolation and AsciiDoc with converters installed. Missing converters can still raise `Temple::FilterError`.
+- Tilt registration and ten Sinatra cases used the `.slim` extension. The Sinatra comparison registered the Slimi adapter.
+- All 15 Rails cases matched, including `thread_options`. A separate streaming check matched the body and all seven chunks.
+
+### Known differences
+
+The default comparison found matching failure stages and template positions. Slim rescue clauses caught 28 syntax errors and one invalid attribute name. Concrete exception names, message details and internal stack frames can differ. See [error handling](migration.md#handle-invalid-input).
+
+All 42 CLI invocations agreed on exit status. Help and version output differed twice, traces three times and generated Ruby for compile and Rails eight times. Executing the generated code gave matching results in all 12 checks, including ERB. Compare rendered bytes if you cache generated code.
+
+A separate set of 1,428 probes produced 1,385 identical HTML results and 43 failures on both sides. Five failures had different exception namespaces.
+
+### Unverified behavior
+
+The open source comparison matched 570 rendered outputs, including 12 empty ones. It used 22 ordinary cases, one real converter case and 547 cases with stubs. Only one case ran with the full application. These results do not establish parity for other application helpers, converter versions, Rails versions or network delivery. The [benchmarks](performance.md) cover eight templates.
+
+## Reading the examples
+
 Run `bundle exec rspec spec/slim_spec.rb` to check these examples. Each level-four heading starts an example. A horizontal rule separates examples under the same heading. Local variables and options are JSON objects.
 
 The renderer receives the final newline of each Slim block. The HTML block's last newline closes the line before the fence. All other whitespace must match exactly.
@@ -12,7 +51,7 @@ Interpolations lists pairs in tree order. Each pair describes the full interpola
 
 Ruby ranges lists `[text, start, end]` for each Ruby expression and splat in tree order, using the same offsets. Omitting this section skips that check.
 
-[Diagnostics](#diagnostics) check both parsing and compilation. The Diagnostic block gives the single message expected from `Slimi.parse`. Parse errors names the exception raised by the compiler within `Slimi::Errors`. The reader removes ???? before parsing. The diagnostic must have zero width at that position. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one.
+[Diagnostics](#diagnostics) check both parsing and compilation. The Diagnostic block gives the single message expected from `Slimi.parse`. Parse errors identifies the diagnostic class within `Slimi::Errors`. The reader removes `👉👈` before parsing. The diagnostic must have zero width at that position. Lines start at one and character columns at zero. The test checks the same line and column on the engine exception.
 
 Slim uses bare tag names where Haml uses a percent sign. Slim's `<>` adds spaces outside a tag.
 

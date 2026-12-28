@@ -1,24 +1,54 @@
 # Slimi
 
-[Slim](https://github.com/slim-template/slim) template parser that keeps the positions of embedded Ruby code.
+Slimi parses and compiles [Slim](https://github.com/slim-template/slim) templates in Ruby. It tracks the location of embedded Ruby so tools such as [rubocop-slim](https://github.com/r7kamura/rubocop-slim) can inspect the original source.
 
-It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run RuboCop on Slim templates. It can also render templates in the same way as Slim.
+## Trying v1
 
-See the [Slim specification](docs/slim_specification.md) for executable examples and the [syntax tree guide](docs/syntax_tree.md) for the parser API.
+This guide covers the unreleased v1 candidate. Use Ruby 3.3 or later. From this checkout, run `bundle install` and use `bundle exec` for the examples below. If you use the Temple parser API, start with the [migration guide](docs/migration.md).
 
-## Installation
+## Syntax tree
 
-Install the gem and add to the application's Gemfile by executing:
+A Rails view in app/views/posts/show.html.slim might look like this.
 
+```slim
+article
+  h1 = @post.title
+  p = @post.body
 ```
-bundle add slimi
+
+This simplified tree shows zero-based byte ranges with exclusive ends. The document includes the final newline. Each tag covers its header and each output includes the operator.
+
+```text
+Document (0...44)
+└── TagNode "article" (0...7)
+    ├── TagNode "h1" (10...12)
+    │   └── OutputNode (13...26)
+    │       └── content "@post.title" (15...26)
+    └── TagNode "p" (29...30)
+        └── OutputNode (31...43)
+            └── content "@post.body" (33...43)
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+Learn to write templates in the [Slim guide](docs/slim_guide.md), check exact output in the [executable specification](docs/slim_specification.md) or explore [tree traversal](docs/syntax_tree.md).
 
+## Performance
+
+We compared Slim 5.2.2 and Slimi at [f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) on a [post index](benchmark/templates/typical.slim) with three posts, using Ruby 4.1.0 with YJIT enabled.
+
+```text
+Throughput (higher is faster)
+
+Parse    Slim   ██                           1.00×
+         Slimi  ███████████▍                 5.76×
+
+Compile  Slim   ██                           1.00×
+         Slimi  ████████████████████████████ 14.23×
+
+Render   Slim   ██                           1.00×
+         Slimi  ██▌                          1.28×
 ```
-gem install slimi
-```
+
+Compilation includes parsing. Rendering reuses compiled templates. See [detailed results](docs/performance.md) for all eight templates, the previous Slimi implementation and runs with YJIT disabled.
 
 ## Usage
 
@@ -36,18 +66,22 @@ output.content_location.slice # => "user.name"
 
 ### Rendering
 
-`Slimi::Engine.new(options).call(source)` returns Ruby source. The compiler visits the parsed document and uses a generator to emit the rendering code. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
+`Slimi::Engine.new(options).call(source)` returns Ruby source. The compiler visits the parsed document and emits Ruby through the generator. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
 
 ```ruby
+require 'slimi'
+
 ruby = Slimi::Engine.new.call('p = 1 + 1')
 eval(ruby) # => "<p>2</p>"
 ```
 
 ### Syntax errors
 
-Syntax errors have the line number and the column.
+Check `result.success?` before walking the document. Parser diagnostics in `result.errors` use one-based lines and zero-based character columns. Engine syntax errors use the same coordinates.
 
 ```ruby
+require 'slimi'
+
 begin
   Slimi::Engine.new(file: 'example.slim').call(<<~SLIM)
     div
@@ -56,13 +90,13 @@ begin
   SLIM
 rescue Slimi::Errors::SlimSyntaxError => e
   e.line_number # => 3
-  e.column # => 3
+  e.column # => 2
   puts e.message
 end
 ```
 
 ```
-MalformedIndentationError at example.slim:3:3
+example.slim: Inconsistent indentation at example.slim:3:2
   p b
   ^
 ```
@@ -72,7 +106,7 @@ MalformedIndentationError at example.slim:3:3
 The `slimi` command reads a Slim template from STDIN and converts it.
 
 ```console
-$ echo 'p = 1 + 1' | slimi render
+$ echo 'p = 1 + 1' | bundle exec slimi render
 <p>2</p>
 ```
 
@@ -83,11 +117,7 @@ $ echo 'p = 1 + 1' | slimi render
 | `slimi parse`   | Typed syntax tree |
 | `slimi render`  | HTML              |
 
-### Partials and embedded languages
-
-Load `slimi/include` to enable `include header`, or pass `include_dirs: ["views"]` to enable it for a single template. Slimi reads partials at compile time. Files ending in .slim use Slim syntax. Other files support text interpolation. Use trusted templates only.
-
-AsciiDoc, CoffeeScript, Markdown, RDoc, Sass, SCSS and Textile use Tilt. Install the corresponding renderer separately. Pass renderer options by name, for example `markdown: { auto_ids: false }` for Kramdown.
+The command also accepts Slim-style flags. Use `bundle exec slimi --help` for file arguments, locals and compilation options. See [CLI differences](docs/slim_specification.md#known-differences).
 
 ### Tilt
 
@@ -104,20 +134,6 @@ Tilt['slimi'].new(format: :html) { 'input(disabled value=name)' }.render(Object.
 
 The Railtie registers a handler for `.slim` templates. It writes to the Action View output buffer and respects HTML-safe values. With Rails template annotations enabled, it wraps HTML views in filename comments.
 
-### Optional modes
+## Compatibility
 
-Load an extension before compiling templates to enable its defaults. You can also pass options directly to a template.
-
-| Extension | Behavior |
-| --- | --- |
-| `require 'slimi/logic_less'` | Looks up names in the rendering scope. Set `logic_less: false` to use Ruby expressions. |
-| `require 'slimi/smart'` | Recognizes implicit and `>` text, preserves entities and adds line breaks around tags. |
-| `require 'slimi/translator'` | Detects I18n, GetText or FastGettext when already loaded. Use `tr: true, tr_fn: 'MyTranslator.translate'` for a custom translator. |
-
-Use `Slimi::Engine.with_options` to scope settings to a block. Translation runs at render time by default. Set `tr_mode: :static` to translate during compilation.
-
-### Command options
-
-The executable also accepts Slim-style flags, for example `slimi --locals '{"name":"Ruby"}' input.slim output.html`. Use `slimi --help` for the full list. Only use trusted templates and arguments. Ruby hash locals and `--option` values can execute Ruby code.
-
-Loading `slimi/tilt` registers both `.slimi` and `.slim`. If multiple engines register `.slim`, the last registration takes precedence.
+See the [Slim comparison](docs/slim_specification.md#compatibility-with-slim) for known differences, tested extensions and unverified environments. Check [migration steps](docs/migration.md) before switching an existing application.
