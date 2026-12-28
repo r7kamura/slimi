@@ -1,34 +1,32 @@
 # frozen_string_literal: true
 
+require_relative 'slim_errors'
+
 module Slimi
   module Errors
-    class BaseError < StandardError
+    module BaseError
     end
 
-    class SlimSyntaxError < BaseError
-      attr_reader :column, :error, :file, :line, :line_number
-      alias lineno line_number
+    class SlimSyntaxError < ::Slim::Parser::SyntaxError
+      include BaseError
+
+      alias line_number lineno
 
       # @param [Integer] column
       # @param [String] file_path
       # @param [String] line
       # @param [Integer] line_number
       def initialize(column:, file_path:, line:, line_number:, error: nil)
-        super()
-        @column = column
-        @error = error || error_type
-        @file = file_path
-        @line = line
-        @line_number = line_number
+        super(error || error_type, file_path, line, line_number, column)
       end
 
       # @note Override.
       # @return [String]
       def to_s
         <<~TEXT
-          #{error} at #{@file}:#{@line_number}:#{@column}
-          #{@line.rstrip}
-          #{' ' * @column}^
+          #{error} at #{file}:#{line_number}:#{column}
+          #{line.rstrip}
+          #{' ' * column}^
         TEXT
       end
 
@@ -67,14 +65,17 @@ module Slimi
     class UnknownLineIndicatorError < SlimSyntaxError
     end
 
-    class RenderError < BaseError
+    module RenderError
+      include BaseError
     end
 
-    class MultipleAttributesError < RenderError
+    class MultipleAttributesError < StandardError
+      include RenderError
     end
   end
 
-  class InvalidAttributeNameError < Errors::RenderError
+  class InvalidAttributeNameError < ::Slim::InvalidAttributeNameError
+    include Errors::RenderError
   end
 
   module Errors
