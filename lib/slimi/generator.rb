@@ -6,9 +6,10 @@ require 'slimi/generator/pretty'
 module Slimi
   class Generator
     class Attributes
-      def initialize(attr_quote: '"', html: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, use_html_safe: false)
         @attr_quote = attr_quote
         @html = html
+        @hyphen_underscore_attrs = hyphen_underscore_attrs
         @use_html_safe = use_html_safe
         @attributes = {}
       end
@@ -29,7 +30,10 @@ module Slimi
 
       def expand(name, value, escape)
         if value.is_a?(::Hash)
-          value.each { |key, child| expand("#{name}-#{key}", child, escape) }
+          value.each do |key, child|
+            key = key.to_s.tr('_', '-') if @hyphen_underscore_attrs
+            expand("#{name}-#{key}", child, escape)
+          end
         else
           store(name, value.equal?(true) ? true : value.to_s, escape)
         end
@@ -75,9 +79,10 @@ module Slimi
       HYPHEN_NAMES = %w[aria data].freeze
       INVALID_ATTRIBUTE_NAME_REGEXP = %r{[\s\0"'>/=]}
 
-      def initialize(attr_quote: '"', html: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, use_html_safe: false)
         @attr_quote = attr_quote
         @html = html
+        @hyphen_underscore_attrs = hyphen_underscore_attrs
         @use_html_safe = use_html_safe
         @attributes = {}
       end
@@ -122,7 +127,10 @@ module Slimi
 
       def hyphen(name, escape, value)
         if value.is_a?(::Hash)
-          value.each { |key, child| hyphen("#{name}-#{key}", escape, child) }
+          value.each do |key, child|
+            key = key.to_s.tr('_', '-') if @hyphen_underscore_attrs
+            hyphen("#{name}-#{key}", escape, child)
+          end
         else
           store(name, rendered_hyphen_value(escape, value))
         end
@@ -180,7 +188,7 @@ module Slimi
     def open_dynamic_tag(default_tag, sort_attrs:)
       @tag_index += 1
       name = "#{@prefix}tag_#{@tag_index}"
-      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new(#{attribute_options})")
+      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new(#{collection_options})")
       yield
       ruby("#{@attributes_name}.with_tag_name(#{default_tag.dump}) do |#{name}|")
       append("+'<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
@@ -275,7 +283,7 @@ module Slimi
 
     def collect_attributes(sort_attrs:)
       @collecting_attributes = true
-      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{attribute_options})")
+      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{collection_options})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
@@ -318,7 +326,7 @@ module Slimi
     end
 
     def collect_splat_attributes(sort_attrs:)
-      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new(#{attribute_options})")
+      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new(#{collection_options})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
     end
@@ -393,6 +401,10 @@ module Slimi
 
     def attribute_options
       "attr_quote: #{@attr_quote.dump}, html: #{@html}, use_html_safe: #{@use_html_safe}"
+    end
+
+    def collection_options
+      @options[:hyphen_underscore_attrs] ? "#{attribute_options}, hyphen_underscore_attrs: true" : attribute_options
     end
 
     def initial_buffer
