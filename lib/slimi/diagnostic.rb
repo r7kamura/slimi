@@ -2,10 +2,12 @@
 
 module Slimi
   class Diagnostic
-    attr_reader :error_class, :location, :message
+    attr_reader :detail, :error_class, :filename, :location, :message
 
-    def initialize(location, message, error_class: nil)
+    def initialize(location, detail, error_class: nil, filename: nil, message: detail)
+      @detail = detail.freeze
       @error_class = error_class
+      @filename = filename&.dup&.freeze
       @location = location
       @message = message.freeze
       freeze

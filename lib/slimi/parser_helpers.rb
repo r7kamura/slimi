@@ -13,9 +13,9 @@ module Slimi
       location(start) if @scanner.skip(pattern)
     end
 
-    def error(message, offset = @scanner.pos, error_class: nil)
-      message = "#{@filename}: #{message}" if @filename
-      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), message, error_class:)])
+    def error(detail, offset = @scanner.pos, error_class: nil)
+      message = @filename ? "#{@filename}: #{detail}" : detail
+      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), detail, error_class:, filename: @filename, message:)])
     end
 
     def unexpected_end(message)

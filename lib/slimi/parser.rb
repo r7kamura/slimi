@@ -44,7 +44,7 @@ module Slimi
     end
 
     def parse
-      error = @source.find_encoding_error
+      error = @source.find_encoding_error(filename: @filename)
       return ParseResult.new(errors: [error]) if error
 
       catch(:syntax_error) do

@@ -14,13 +14,13 @@ module Slimi
       Location.new(self, 0, text.bytesize)
     end
 
-    def find_encoding_error
-      return Diagnostic.new(Location.new(self, 0, 0), "unsupported encoding #{text.encoding}") unless text.encoding.ascii_compatible?
+    def find_encoding_error(filename: nil)
+      return Diagnostic.new(Location.new(self, 0, 0), "unsupported encoding #{text.encoding}", filename:) unless text.encoding.ascii_compatible?
       return if text.valid_encoding?
 
       byte_offset = first_invalid_byte_offset
       location = Location.new(self, byte_offset, byte_offset + 1)
-      Diagnostic.new(location, "invalid #{text.encoding} character")
+      Diagnostic.new(location, "invalid #{text.encoding} character", filename:)
     end
 
     def line_starts

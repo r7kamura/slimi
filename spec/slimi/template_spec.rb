@@ -7,7 +7,18 @@ RSpec.describe Slimi::Template do
   it 'prefers filename over the Tilt file for syntax errors' do
     expect { described_class.new('view.slim', filename: 'custom.slim') { "div\n  $\n" } }.to raise_error(Slimi::Parser::SyntaxError) do |error|
       expect([error.file, error.lineno, error.column]).to eq(['custom.slim', 2, 2])
+      expect(error.message).to eq("Unknown line indicator at custom.slim:2:2\n  $\n  ^\n")
+      expect(error.cause).to be_a(Slimi::TemplateError)
+      expect(error.cause.message).to eq(error.message)
+      expect(error.backtrace.drop(1)).to eq(error.cause.backtrace)
       expect(error.backtrace.first).to eq('custom.slim:2')
+    end
+  end
+
+  it 'keeps the line blank for an unclosed attribute string' do
+    expect { described_class.new('view.slim') { 'p title="x' } }.to raise_error(Slimi::Parser::SyntaxError) do |error|
+      expect(error.line).to eq('')
+      expect(error.message.lines.first).to eq("Unclosed attribute string at view.slim:1:0\n")
     end
   end
 

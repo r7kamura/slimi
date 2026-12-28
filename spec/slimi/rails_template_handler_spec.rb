@@ -43,6 +43,10 @@ RSpec.describe Slimi::RailsTemplateHandler do
     it 'reports the template identifier and syntax error position' do
       expect { handler.call(template, "div\n  $\n") }.to raise_error(Slimi::Parser::SyntaxError) do |error|
         expect([error.file, error.lineno, error.column]).to eq([identifier, 2, 2])
+        expect(error.message).to eq("Unknown line indicator at dummy.slim:2:2\n  $\n  ^\n")
+        expect(error.cause).to be_a(Slimi::TemplateError)
+        expect(error.cause.message).to eq(error.message)
+        expect(error.backtrace.drop(1)).to eq(error.cause.backtrace)
         expect(error.backtrace.first).to eq("#{identifier}:2")
       end
     end

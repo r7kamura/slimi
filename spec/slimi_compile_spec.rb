@@ -34,6 +34,43 @@ RSpec.describe Slimi, '.compile' do
     end
   end
 
+  ["div\n  $", "div\n  $\n"].each do |source|
+    it "reports the preferred filename once for #{source.inspect}" do
+      options = { file: 'root.slim', filename: 'view.slim' }
+      diagnostic = described_class.parse(source, **options).errors.first
+      expect(diagnostic.message).to eq('view.slim: Unknown line indicator')
+      expect { described_class.compile(source, **options) }.to raise_error(Slimi::TemplateError) do |error|
+        expect([error.file, error.lineno, error.column]).to eq(['view.slim', 2, 2])
+        expect(error.message).to eq("Unknown line indicator at view.slim:2:2\n  $\n  ^\n")
+        expect(error.diagnostic.message).to eq(diagnostic.message)
+        expect(error.cause).to be_nil
+      end
+    end
+  end
+
+  it 'keeps encoding diagnostics unprefixed and reports the file when compiling' do
+    source = "\xFF"
+    expect(described_class.parse(source, file: 'view.slim').errors.first.message).to eq('invalid UTF-8 character')
+    expect { described_class.compile(source, file: 'view.slim') }.to raise_error(Slimi::TemplateError) do |error|
+      expect([error.file, error.error]).to eq(['view.slim', 'invalid UTF-8 character'])
+    end
+  end
+
+  it 'keeps the placeholder for anonymous templates' do
+    expect { described_class.compile('$') }.to raise_error(Slimi::TemplateError, "Unknown line indicator at (__TEMPLATE__):1:0\n$\n^\n")
+  end
+
+  it 'resolves includes relative to file and reports the parent template' do
+    Dir.mktmpdir do |directory_path|
+      file = File.join(directory_path, 'root.slim')
+      File.write(File.join(directory_path, 'child.slim'), "div\n  $")
+      expect { described_class.compile('include child', file:, include_dirs: ['.']) }.to raise_error(Slimi::TemplateError) do |error|
+        expect(error.message.lines.first).to eq("Unknown line indicator at #{file}:2:2\n")
+      end
+      expect { described_class.compile('include child', filename: file, include_dirs: ['.']) }.to raise_error(Slimi::Errors::CompileError, 'Missing include child')
+    end
+  end
+
   it 'searches include directories only for the current call' do
     Dir.mktmpdir do |directory_path|
       File.write(File.join(directory_path, 'item.slim'), 'p Hello')
