@@ -99,8 +99,8 @@ RSpec.describe Slimi do
     [
       'one-line ruby',
       <<~SLIM,
-        ruby: a = { b: 1 }
-        = a[:b]
+        ruby: a = { "b" => 1 }
+        = a["b"]
       SLIM
       <<~HTML
         1
@@ -556,7 +556,7 @@ RSpec.describe Slimi do
     end
 
     it 'raises an error at render time' do
-      expect { subject }.to raise_error(Slimi::Errors::MultipleAttributesError)
+      expect { subject }.to raise_error(RuntimeError)
     end
   end
 

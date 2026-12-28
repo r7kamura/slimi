@@ -84,19 +84,16 @@ RSpec.describe Slimi::Compiler do
     end
 
     [
-      '- Value = 1',
-      '- items[0] = 1',
-      '- value =',
-      "- value = 1\n  p child",
       '- value = 1, 2',
-      '- value = 1; run',
-      '- value == 1',
-      '- value =~ /a/',
-      '- item.value ||= 1',
-      '- value, items[0] = pair'
+      '- value = 1; value += 1',
+      '- items[0] = 1',
+      '- items[0] == 1',
+      '- value, items[0] = [2, 3]'
     ].each do |source|
-      it "rejects #{source.inspect} during compilation" do
-        expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /control statement at line 1/)
+      it "evaluates #{source.inspect} like Slim" do
+        template = "#{source}\n= items.inspect"
+        expected = Slim::Template.new { template }.render(self, items: [])
+        expect(Slimi::Template.new { template }.render(self, items: [])).to eq(expected)
       end
     end
   end

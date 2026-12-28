@@ -5,15 +5,15 @@ module Slimi
     module Control
       BLOCK_END = /\bdo\s*(?:\|[^|]*\|\s*)?\z/
       CONDITIONAL = /\A(?:if|unless)\b/
-      CONTINUATION = /\A(?:else|elsif|end|ensure|in|rescue|when)\b/
+      CONTINUATION = /\A(?:else|elsif|ensure|in|rescue|when)\b/
 
       private
 
       def visit_control(nodes, index)
         node = nodes[index]
-        @generator.source_location = node.content_location
+        @generator.source_node = node
         source = node.ruby_source
-        unsupported(node, 'control statement') if CONTINUATION.match?(source)
+        raise ::Temple::FilterError, 'Explicit end statements are forbidden' if source.match?(/\Aend\b/)
 
         case source
         when /\Acase\b/
@@ -21,6 +21,10 @@ module Slimi
         when CONDITIONAL, /\Abegin\b/
           visit_branch(node)
           index = visit_continuations(nodes, index + 1, source)
+        when CONTINUATION
+          @generator.ruby("; #{source}")
+          visit_body(node.body)
+          index += 1
         when BLOCK_END, /\A(?:for|until|while)\b/
           visit_branch(node)
           index += 1
@@ -34,55 +38,13 @@ module Slimi
       def visit_statement(node, index)
         source = node.ruby_source
         if visible_nodes(node.body).empty?
-          unsupported(node, 'control statement') unless statement?(source)
           @generator.ruby(source)
         else
-          unsupported(node, 'control statement') unless ::Ripper.sexp("#{source} do\nend")
           @generator.ruby("#{source} do")
           visit_body(node.body)
           @generator.ruby('end')
         end
         index + 1
-      end
-
-      def statement?(source)
-        return true if source.start_with?('#') || source.match?(/\A(?:break|next|redo|retry)\b/)
-
-        case ::Ripper.sexp(source)
-        in [:program, [statement]]
-          supported_statement?(statement)
-        else
-          false
-        end
-      end
-
-      def supported_statement?(statement)
-        case statement
-        in [:if_mod | :unless_mod, _, body]
-          supported_statement?(body)
-        in [:binary, _, :<<, _]
-          true
-        in [:assign, target, [:assign, *] => assignment]
-          assignable?(target) && supported_statement?(assignment)
-        in [:assign, target, [type, *]] if assignable?(target)
-          !%i[massign mrhs_add_star mrhs_new_from_args opassign].include?(type)
-        in [:opassign, target, [:@op, '&&=' | '+=' | '||=', _], _]
-          variable_target?(target)
-        in [:massign, targets, _]
-          targets.all? { |target| variable_target?(target) }
-        in [type, *]
-          %i[call command command_call method_add_arg method_add_block return return0 vcall].include?(type)
-        else
-          false
-        end
-      end
-
-      def assignable?(target)
-        variable_target?(target) || target.first == :field
-      end
-
-      def variable_target?(target)
-        target in [:var_field, [:@ident | :@ivar, _, _]]
       end
 
       def visit_case(nodes, index)
@@ -139,7 +101,7 @@ module Slimi
       end
 
       def visit_branch(node)
-        @generator.source_location = node.content_location
+        @generator.source_node = node
         @generator.ruby(node.ruby_source)
         visit_body(node.body)
       end
@@ -152,7 +114,7 @@ module Slimi
         node = nodes[index]
         return visit_control(nodes, index) if direct_conditional?(node)
 
-        @generator.source_location = node.content_location
+        @generator.source_node = node
         expression = output_expression(node)
         if node.escape?
           @generator.escaped(expression)
@@ -166,6 +128,8 @@ module Slimi
         source = node.ruby_source
         unless CONDITIONAL.match?(source) || BLOCK_END.match?(source)
           return source if visible_nodes(node.body).empty?
+
+          raise ::Temple::InvalidExpression, source if source.match?(/\A(?:begin|case|else|elsif|ensure|in|rescue|when)\b/)
 
           source = "#{source} do"
         end

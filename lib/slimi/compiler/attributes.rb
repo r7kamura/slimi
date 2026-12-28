@@ -69,7 +69,8 @@ module Slimi
           return
         end
 
-        unsupported(attributes.last, 'duplicate attribute') unless attributes.one?
+        raise ::Temple::FilterError, "Multiple #{name} attributes specified" unless attributes.one?
+
         visit_attribute_value(name, attributes.first)
       end
 

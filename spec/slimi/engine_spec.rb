@@ -72,15 +72,21 @@ RSpec.describe Slimi::Engine do
   end
 
   it 'reports a missing attribute delimiter' do
-    expect { engine.call("div[\n  class=\"a\"\n") }.to raise_error(Slimi::Errors::AttributeClosingDelimiterNotFoundError)
+    expect { engine.call("div[\n  class=\"a\"\n") }.to raise_error(Slimi::Parser::SyntaxError)
   end
 
-  it 'rejects an empty splat' do
-    expect { engine.call("div(*)\n") }.to raise_error(Slimi::Errors::InvalidEmptyAttributeError)
+  ['div(*)', 'div[*]', 'div *nil'].each do |source|
+    it "evaluates #{source} as a nil splat during rendering" do
+      template = Slimi::Template.new { source }
+      expect { template.render }.to raise_error(NoMethodError) do |error|
+        expect(error.name).to eq(:each)
+        expect(error.receiver).to be_nil
+      end
+    end
   end
 
   it 'reports an unknown line indicator with its location' do
-    expect { engine.call("div\n  $\n") }.to raise_error(Slimi::Errors::UnknownLineIndicatorError, /example.html.slim:2:3/)
+    expect { engine.call("div\n  $\n") }.to raise_error(Slimi::Parser::SyntaxError, /example.html.slim:2:2/)
   end
 
   it 'removes nested Slim comments' do

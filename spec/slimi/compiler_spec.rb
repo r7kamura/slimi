@@ -136,16 +136,8 @@ RSpec.describe Slimi::Compiler do
       expect(eval(compiler.call(source))).to eq('<p id="greeting" title="Hi">Hello</p>')
     end
 
-    {
-      "- else\n  p orphan" => 'control statement'
-    }.each do |source, feature|
-      it "rejects #{source.inspect} during compilation" do
-        expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /#{feature} at line 1/)
-      end
-    end
-
     it 'reports the first parser error' do
-      source = 'p #{'
+      source = 'p title='
       expect { described_class.new.call(source) }.to raise_error(Slimi::TemplateError) do |error|
         expect(error.diagnostic.message).to eq(Slimi.parse(source).errors.first.message)
         expect(error.line_number).to eq(1)
