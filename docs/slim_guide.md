@@ -987,7 +987,13 @@ Second</pre>
 
 ## 7 Embedded code
 
-Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. To compile these blocks, install Tilt and a converter for each engine you use. A missing converter raises `Slimi::Errors::CompileError`. For Markdown interpolation, choose a converter that preserves the interpolation placeholders.
+Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Install Tilt and a converter for each engine you use. A missing converter raises `Slimi::Errors::CompileError` when conversion runs.
+
+With kramdown, `markdown: # Hello #{name}` produces a heading with ID `hello-alice` for `Alice`. Both `#{name}` and `#{{name}}` supply Markdown source. For example, `**Alice**` becomes strong text. Links and blank lines can introduce links and new paragraphs. Review existing fragment links and any values you expected to display literally when migrating from Slim 5.2.2 or earlier Slimi behavior.
+
+By default, Slimi HTML-escapes `#{value}` before conversion. Raw `#{{value}}` skips this step. With kramdown, `<b>A</b>` displays as text in the first case and renders in bold in the second. The converter can normalize entities, including turning escaped quotes back into quotes in text, and can complete unclosed HTML tags.
+
+Only interpolate trusted Markdown. HTML escaping does not restrict Markdown syntax, validate link destinations or sanitize the resulting HTML. Keep untrusted plain text outside the block in an escaped Slim expression. If accepting user Markdown, sanitize the converted HTML with an appropriate element, attribute and URL policy before displaying it.
 
 ### 7.1 Ruby
 

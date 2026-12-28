@@ -83,7 +83,49 @@ RSpec.describe 'Slim' do
     expect { Slimi.compile('markdown: Hi') }.to raise_error(Slimi::Errors::CompileError, /Tilt converter for markdown/)
   end
 
-  it 'renders Markdown before substituting escaped and raw expressions' do
+  it 'derives Markdown heading IDs from each render' do
+    template = slimi_template.new { 'markdown: # Hello #{name}' }
+    expect(template.render(Object.new, name: 'Alice')).to eq("<h1 id=\"hello-alice\">Hello Alice</h1>\n")
+    expect(template.render(Object.new, name: 'Bob')).to eq("<h1 id=\"hello-bob\">Hello Bob</h1>\n")
+  end
+
+  it 'applies Markdown options to interpolated headings' do
+    template = slimi_template.new(markdown: { auto_ids: false }) { 'markdown: # #{name}' }
+    expect(template.render(Object.new, name: 'Alice')).to eq("<h1>Alice</h1>\n")
+  end
+
+  it 'converts static Markdown only once during compilation' do
+    allow(Tilt).to receive(:[]).with(:markdown).and_call_original
+    template = slimi_template.new { 'markdown: Hello Alice' }
+    2.times { expect(template.render).to eq("<p>Hello Alice</p>\n") }
+    expect(Tilt).to have_received(:[]).with(:markdown).once
+  end
+
+  it 'parses emphasis, links and paragraph breaks in interpolated Markdown' do
+    template = slimi_template.new { ['markdown:', '  Hello #{name}', '  #{body}'].join("\r\n") }
+    html = template.render(Object.new, name: '**Alice**', body: "[link](/a)\n\nNext")
+    expect(html).to eq("<p>Hello <strong>Alice</strong>\n<a href=\"/a\">link</a></p>\n\n<p>Next</p>\n")
+  end
+
+  it 'escapes HTML before Markdown conversion unless interpolation is raw' do
+    template = slimi_template.new { 'markdown: #{value} #{{html}}' }
+    output = template.render(Object.new, value: %q(<b>&"'</b>), html: '<b>A</b>')
+    expect(output).to eq("<p>&lt;b&gt;&amp;\"'&lt;/b&gt; <b>A</b></p>\n")
+  end
+
+  it 'checks HTML safety on the original Markdown value' do
+    value = Object.new
+    allow(value).to receive_messages(html_safe?: true, to_s: '<b>A</b>')
+    template = slimi_template.new(use_html_safe: true) { 'markdown: #{value}' }
+    expect(template.render(Object.new, value: value)).to eq("<p><b>A</b></p>\n")
+  end
+
+  it 'honors disable_escape in Markdown' do
+    template = slimi_template.new(disable_escape: true) { 'markdown: #{value}' }
+    expect(template.render(Object.new, value: '<b>A</b>')).to eq("<p><b>A</b></p>\n")
+  end
+
+  it 'passes escaped and raw expressions to Markdown' do
     allow(Tilt).to receive(:[]).with(:markdown).and_return(Tilt::PlainTemplate)
     source = 'markdown: Hello #{name} #{{name}}'
     expect(slimi_template.new { source }.render(Object.new, name: '<a>')).to eq('Hello &lt;a&gt; <a>')
@@ -103,7 +145,7 @@ RSpec.describe 'Slim' do
   it 'keeps decoded duplicate and out-of-range numbers alongside escaped and raw expressions' do
     items = %w[<a> <b> C]
     template = slimi_template.new { 'markdown: #{items.shift} %slimi0&#37;1% %slimi0&#37;9% #{{items.shift}}' }
-    expect(template.render(Object.new, items: items)).to eq("<p>&lt;a&gt; %slimi0%1% %slimi0%9% <b></p>\n")
+    expect(template.render(Object.new, items: items)).to eq("<p>&lt;a&gt; %slimi0%1% %slimi0%9% <b></b></p>\n")
     expect(items).to eq(%w[C])
   end
 
@@ -115,7 +157,7 @@ RSpec.describe 'Slim' do
         marker = text.split.first.delete_suffix('1%')
         numbers.map { |number| "#{marker}#{number}%" }.join
       end
-      expect { Slimi.compile('markdown: #{first} #{second}') }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
+      expect { Slimi.compile('rdoc: #{first} #{second}') }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
     end
   end
 

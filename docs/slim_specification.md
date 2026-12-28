@@ -3241,9 +3241,13 @@ Slim 5.2.2 HTML (JSON)
 
 The `enable_engines`, `disable_engines` and `js_wrapper` options affect embedded output. A disabled engine raises `Slimi::Errors::CompileError`.
 
-Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Compilation requires Tilt and the corresponding converter. If either is unavailable, compilation raises `Slimi::Errors::CompileError`.
+Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Conversion requires Tilt and the corresponding converter. Missing dependencies raise `Slimi::Errors::CompileError` at conversion time.
 
-For Markdown, Slimi replaces interpolations with placeholders before conversion. The converter must preserve them so that Slimi can insert the expression values at render time. Slimi wraps CoffeeScript output in `script` and Sass and SCSS output in `style`.
+Slimi converts static Markdown at compile time. For interpolated Markdown, each render evaluates expressions once in source order, joins their values with the literal text and passes the complete source to Tilt with the `markdown` options. Use trusted configuration whose Ruby inspection produces literal option values. The converter receives no interpolation placeholders.
+
+Ordinary interpolation applies HTML escaping before conversion, respecting `disable_escape` and `use_html_safe`. Raw interpolation skips escaping. Slimi inserts the converter's HTML directly. Markdown syntax in either form can change the document structure and link targets.
+
+Slimi wraps CoffeeScript output in `script` and Sass and SCSS output in `style`.
 
 ### JavaScript
 

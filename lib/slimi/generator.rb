@@ -102,11 +102,14 @@ module Slimi
       return raw(expression) if @options[:disable_escape]
 
       expression = @pretty.expression(expression) if @pretty
-      if @use_html_safe
-        append("::Slimi::AttributeRenderer.escape((#{terminated_expression(expression)}), true)")
-      else
-        append("::CGI.escapeHTML((#{terminated_expression(expression)}).to_s)")
-      end
+      append(interpolation_expression(expression, true))
+    end
+
+    def interpolation_expression(expression, escape)
+      value = "(#{terminated_expression(expression)})"
+      return "#{value}.to_s" unless escape?(escape)
+
+      @use_html_safe ? "::Slimi::AttributeRenderer.escape(#{value}, true)" : "::CGI.escapeHTML(#{value}.to_s)"
     end
 
     def output_block(source, &)

@@ -171,16 +171,37 @@ module Slimi
     end
 
     def visit_document_engine(node)
-      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node)) do |text|
+      body = node.body.first
+      inline = inline_embedded_body?(node)
+      return visit_interpolated_markdown(body, inline:) if node.name == 'markdown' && body.is_a?(InterpolatedTextNode)
+
+      visit_verbatim_text(body, inline:) do |text|
         EmbeddedRenderer.new(node.name, @options).render(text)
       end
+    end
+
+    def visit_interpolated_markdown(node, inline:)
+      expressions = []
+      marker = interpolation_marker(node.content_location.slice, converted: false)
+      text = normalized_verbatim_text(node, marker, expressions, inline:)
+      fragments = verbatim_fragments(text, marker, expressions.size)
+      source = fragments.map.with_index do |fragment, index|
+        next fragment.dump if index.even?
+
+        part = expressions.fetch(fragment.to_i - 1)
+        @generator.interpolation_expression(@expression.call(part), part.escape?)
+      end
+      @generator.raw("::Slimi::EmbeddedRenderer.new(:markdown, #{@options.slice(:markdown).inspect}).render([#{source.join(', ')}].join)")
+    end
+
+    def normalized_verbatim_text(node, marker, expressions, inline:)
+      normalize_content(verbatim_text(node, marker, expressions), inline:).gsub('\#{', '#{')
     end
 
     def visit_verbatim_text(node, inline:)
       expressions = []
       marker = interpolation_marker(node.content_location.slice, converted: block_given?) if node.is_a?(InterpolatedTextNode)
-      text = verbatim_text(node, marker, expressions)
-      text = normalize_content(text, inline:).gsub('\#{', '#{')
+      text = normalized_verbatim_text(node, marker, expressions, inline:)
       text = yield text if block_given?
       verbatim_fragments(text, marker, expressions.size).each_slice(2) do |fragment, index|
         @generator.content(fragment) if block_given? || !fragment.empty?
