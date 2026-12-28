@@ -161,6 +161,7 @@ module Slimi
       @html = options[:format] == :html
       @use_html_safe = options.fetch(:use_html_safe, false) == true
       @source = +''
+      @pending_text = +''
       @tag_index = 0
     end
 
@@ -200,25 +201,22 @@ module Slimi
     end
 
     def generate_body
-      ruby("#{@buffer_name} = #{initial_buffer}")
+      @initialize_buffer = true
       yield
       ruby(@buffer_name)
     end
 
     def ruby(source)
+      flush_buffer
       @source << source << "\n"
     end
 
     def append(expression)
-      if @options[:rails]
-        ruby("#{@buffer_name}.safe_concat(#{expression})")
-      else
-        ruby("#{@buffer_name} << #{expression}")
-      end
+      ruby(append_source(expression))
     end
 
     def text(value)
-      append(value.dump)
+      @pending_text << value
     end
 
     def escaped(expression)
@@ -271,6 +269,8 @@ module Slimi
     end
 
     def dynamic_attribute(name, expression, escape: true)
+      return write_attribute(name, expression, escape) unless @collecting_attributes || name == 'class' || @options[:rails]
+
       arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
       return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
 
@@ -309,6 +309,39 @@ module Slimi
 
     private
 
+    def append_source(expression)
+      if @options[:rails]
+        "#{@buffer_name}.safe_concat(#{expression})"
+      else
+        "#{@buffer_name} << #{expression}"
+      end
+    end
+
+    def flush_buffer
+      if @initialize_buffer
+        @source << "#{@buffer_name} = #{initial_buffer}\n"
+        @initialize_buffer = false
+      end
+      return if @pending_text.empty?
+
+      @source << append_source("#{@pending_text.dump}.freeze") << "\n"
+      @pending_text.clear
+    end
+
+    def write_attribute(name, expression, escape)
+      value = "#{@prefix}value"
+      ruby("#{value} = (#{expression}\n)")
+      ruby("if #{value}")
+      ruby("if #{value}.equal?(true)")
+      text(Generator.attribute(name, true, html: @html))
+      ruby('else')
+      text(%( #{name}="))
+      escape ? escaped(value) : raw(value)
+      text('"')
+      ruby('end')
+      ruby('end')
+    end
+
     def capture(offset, &)
       outer = @buffer_name
       @buffer_name = "#{@prefix}capture_#{offset}"
@@ -322,7 +355,11 @@ module Slimi
     end
 
     def initial_buffer
-      return "+''" unless @options[:rails]
+      unless @options[:rails]
+        literal = @pending_text.dump
+        @pending_text.clear
+        return "#{literal}.dup"
+      end
 
       @options[:streaming] ? 'output_buffer || ::ActionView::OutputBuffer.new' : '::ActionView::OutputBuffer.new'
     end

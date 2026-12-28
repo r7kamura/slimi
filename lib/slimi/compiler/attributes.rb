@@ -52,13 +52,17 @@ module Slimi
           return
         end
 
-        if name == 'class'
+        if name == 'class' && !literal_class?(attributes)
           @generator.class_attribute(attributes.map { |attribute| class_expression(attribute) })
           return
         end
 
         unsupported(attributes.last, 'duplicate attribute') unless attributes.one?
         visit_attribute_value(name, attributes.first)
+      end
+
+      def literal_class?(attributes)
+        attributes.one? && attributes.first.value.instance_of?(StringNode)
       end
 
       def class_expression(attribute)
