@@ -42,7 +42,7 @@ module Slimi
         when InterpolatedStringNode then @generator.splat_interpolated_attribute(attribute.name, string_expression(attribute))
         when StringNode then @generator.splat_static_attribute(attribute.name, unescape_interpolation(value.content_location.slice), escape: attribute.escape?)
         when RubyExpressionNode then @generator.splat_code_attribute(attribute.name, attribute.escape?, value.ruby_source)
-        else @generator.splat_static_attribute(attribute.name, '')
+        else @generator.splat_code_attribute(attribute.name, false, 'true')
         end
       end
 
@@ -77,7 +77,7 @@ module Slimi
         when InterpolatedStringNode then @generator.dynamic_attribute(name, string_expression(attribute), escape: false)
         when StringNode then @generator.literal_attribute(name, unescape_interpolation(value.content_location.slice), escape: attribute.escape?)
         when RubyExpressionNode then @generator.dynamic_attribute(name, value.ruby_source, escape: attribute.escape?)
-        else @generator.literal_attribute(name, '')
+        else @generator.literal_attribute(name, true)
         end
       end
 

@@ -35,7 +35,7 @@ module Slimi
 
       def visit_tag_body(node, &)
         if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
-          @generator.text(' />')
+          @generator.text(html_format == :html ? '>' : ' />')
           return
         end
 

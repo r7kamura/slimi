@@ -130,9 +130,7 @@ RSpec.describe Slimi::Compiler do
     end
 
     {
-      "- else\n  p orphan" => 'control statement',
-      'doctype html' => 'DoctypeNode',
-      "javascript:\n  alert(1)" => 'EmbeddedNode'
+      "- else\n  p orphan" => 'control statement'
     }.each do |source, feature|
       it "rejects #{source.inspect} during compilation" do
         expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /#{feature} at line 1/)
