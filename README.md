@@ -45,7 +45,7 @@ This simplified tree covers the example above starting at `article`.
                         └── "@post.body"
 ```
 
-Slimi tracks the source location of each node. Tools can use these locations to inspect and autocorrect Ruby code in Slim templates.
+Slimi tracks the source location of each node. [rubocop-slim](https://github.com/r7kamura/rubocop-slim) uses these locations to inspect and autocorrect Ruby code in Slim templates.
 
 ## Performance
 
