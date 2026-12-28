@@ -23,6 +23,20 @@ RSpec.describe Slimi, '.compile' do
     expect(output).to eq('<p>2</p>')
   end
 
+  it 'warns once for unknown options without changing the generated Ruby' do
+    expected = described_class.compile('p Hello', pretty: true)
+    expect do
+      expect(described_class.compile('p Hello', pretty: true, prety: true, 'formt' => :html)).to eq(expected)
+    end.to output("Slimi: ignoring unknown options: \"formt\", :prety\n").to_stderr
+  end
+
+  it 'accepts parser, extension and embedded engine options' do
+    expect do
+      described_class.compile('p Hello', default_tag: 'span', dictionary_access: [:key], include_dirs: [],
+                                         markdown: {}, smart_text_escaping: false, tr_fn: '_', tr_mode: :dynamic)
+    end.not_to output.to_stderr
+  end
+
   it 'passes parser and output options to the compiler' do
     expect(render('.item', default_tag: 'span', attr_quote: "'")).to eq("<span class='item'></span>")
   end

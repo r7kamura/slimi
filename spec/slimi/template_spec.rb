@@ -4,6 +4,20 @@ require 'slim'
 require 'slimi/tilt'
 
 RSpec.describe Slimi::Template do
+  it 'accepts Tilt options passed through by older versions' do
+    expect do
+      described_class.new(compiled_path: nil, default_fixed_locals: nil, extract_fixed_locals: false, fixed_locals: nil) { 'p Hello' }
+    end.not_to output.to_stderr
+  end
+
+  it 'warns only once for a misspelled option across preparation and rendering' do
+    allow(Slimi::Parser).to receive(:options).and_return({ prety: false })
+    expect do
+      template = described_class.new(default_encoding: 'UTF-8', mime_type: 'text/html', outvar: '_buf', prety: true, scope_class: Object) { 'p Hello' }
+      2.times { expect(template.render).to eq('<p>Hello</p>') }
+    end.to output("Slimi: ignoring unknown options: :prety\n").to_stderr
+  end
+
   it 'prefers filename over the Tilt file for syntax errors' do
     expect { described_class.new('view.slim', filename: 'custom.slim') { "div\n  $\n" } }.to raise_error(Slimi::Parser::SyntaxError) do |error|
       expect([error.file, error.lineno, error.column]).to eq(['custom.slim', 2, 2])

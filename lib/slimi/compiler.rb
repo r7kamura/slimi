@@ -5,9 +5,63 @@ require 'slimi'
 module Slimi
   class Compiler
     PARSER_OPTIONS = %i[attr_list_delims code_attr_delims default_tag file filename implicit_text shortcut smart_text splat_prefix tabsize].freeze
+    SUPPORTED_OPTION_NAMES = (PARSER_OPTIONS + %i[
+      asciidoc
+      attr_quote
+      autoclose
+      buffer
+      coffee
+      compiled_path
+      css
+      default_fixed_locals
+      dictionary
+      dictionary_access
+      disable_capture
+      disable_engines
+      disable_escape
+      enable_engines
+      extract_fixed_locals
+      fixed_locals
+      format
+      hyphen_underscore_attrs
+      include_dirs
+      indent
+      indent_tags
+      javascript
+      js_wrapper
+      logic_less
+      markdown
+      merge_attrs
+      mime_type
+      outvar
+      postamble
+      pre_tags
+      preamble
+      pretty
+      rails
+      rdoc
+      ruby
+      sass
+      save_buffer
+      scope_class
+      scss
+      smart_text_begin_chars
+      smart_text_end_chars
+      smart_text_escaping
+      sort_attrs
+      source_map
+      streaming
+      textile
+      tr
+      tr_fn
+      tr_mode
+      use_html_safe
+      xml
+    ]).freeze
     VOID_ELEMENTS = %w[area base br col embed hr img input keygen link menuitem meta param source track wbr].freeze
 
     def initialize(options = {})
+      warn_unknown_options(options)
       @options = options
       @smart_text = SmartText.new(options) if options[:smart_text]
     end
@@ -24,6 +78,13 @@ module Slimi
     end
 
     private
+
+    def warn_unknown_options(options)
+      unknown = options.keys - SUPPORTED_OPTION_NAMES
+      return if unknown.empty?
+
+      warn "Slimi: ignoring unknown options: #{unknown.sort_by(&:to_s).map(&:inspect).join(', ')}"
+    end
 
     def compile_document(document, source)
       @attributes = @control = @markup = nil

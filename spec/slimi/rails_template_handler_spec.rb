@@ -40,6 +40,13 @@ RSpec.describe Slimi::RailsTemplateHandler do
       nil
     end
 
+    it 'accepts Rails options and warns only for unknown handler options' do
+      allow(ActionView::Base).to receive(:annotate_rendered_view_with_filenames).and_return(true)
+      expect do
+        expect(described_class.new(prety: true).call(template)).to eq(handler.call(template))
+      end.to output("Slimi: ignoring unknown options: :prety\n").to_stderr
+    end
+
     it 'reports the template identifier and syntax error position' do
       expect { handler.call(template, "div\n  $\n") }.to raise_error(Slimi::Parser::SyntaxError) do |error|
         expect([error.file, error.lineno, error.column]).to eq([identifier, 2, 2])
