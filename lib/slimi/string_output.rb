@@ -9,7 +9,7 @@ module Slimi
     def self.initial_value(pending_text, _options)
       literal = pending_text.dump
       pending_text.clear
-      "#{literal}.dup"
+      "#{literal}.freeze.dup"
     end
 
     def self.inline_attributes?
