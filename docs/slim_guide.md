@@ -1,6 +1,6 @@
 # Slim guide
 
-Each Slim example pairs a complete Slim template with its HTML using the default XHTML format. Run `bundle exec slimi render` with the template on standard input. Render only trusted templates because they execute Ruby.
+Each Slim example pairs a complete Slim template with its HTML using the default XHTML format. Render only trusted templates because they execute Ruby.
 
 ## Elements and nesting
 
@@ -134,6 +134,57 @@ p eval(Slimi.compile(source, format: :html))
 
 ## Extensions
 
-Pass [extension options](migration.md#configure-each-template) to `Slimi.compile`, `Slimi::Engine.new` or `Slimi::Template.new` for each template.
+Pass options to `Slimi.compile` for each template.
 
-For `markdown:` and `asciidoc:`, add `gem "tilt"` and the corresponding converter to your Gemfile and run `bundle install`. See the [comparison with Slim](slim_specification.md#compatibility-with-slim) for the tested scope.
+| Extension | Options |
+| --- | --- |
+| Includes | `include_dirs: [Dir.pwd, '.']` |
+| Logic-less mode | `logic_less: true` |
+| Smart text | `smart_text: true` |
+| Translation | `tr: true, tr_fn: '::Slimi::Translator.i18n_text'` |
+
+For translation, load I18n and require `slimi/translator`. For `markdown:` and `asciidoc:`, install Tilt and the corresponding converter.
+
+## Parsing
+
+`Slimi.parse` builds a syntax tree without executing Ruby. Check `result.success?` before traversing it.
+
+```ruby
+require 'slimi'
+
+result = Slimi.parse("p = user.name\n")
+abort result.errors.first.message unless result.success?
+output = result.document.each_descendant(type: Slimi::OutputNode).first
+puts output.content_location.slice
+```
+
+```text
+user.name
+```
+
+The output node's location includes the operator. Its `content_location` spans just the Ruby expression. Use `String#byteslice` with the zero-based byte offsets and exclude the end offset.
+
+The location, traversal and tree dump code adapts [Hamli v1.0.0](https://github.com/r7kamura/hamli/tree/v1.0.0) under its [MIT license](../licenses/hamli-license.txt).
+
+## Errors
+
+Parser diagnostics in `result.errors` and syntax errors from `Slimi.compile` use one-based lines and zero-based character columns. Slimi defines its own exceptions under `Slimi::Errors`.
+
+- `SlimSyntaxError` reports invalid syntax.
+- `CompileError` covers missing includes and disabled engines.
+- `RenderError` covers invalid attribute names and duplicate attributes.
+
+## Tilt
+
+Add `gem 'tilt'` to your Gemfile and run `bundle install` to render with locals through Tilt.
+
+```ruby
+require 'slimi/tilt'
+
+template = Tilt['slimi'].new(format: :html) { 'input(disabled value=name)' }
+puts template.render(Object.new, name: 'A&B')
+```
+
+```html
+<input disabled value="A&amp;B">
+```

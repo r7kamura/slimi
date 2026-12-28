@@ -6,7 +6,7 @@ We compared three engines on [eight templates](../benchmark/templates). Both Sli
 - Previous Slimi at [50b82e9](https://github.com/r7kamura/slimi/tree/50b82e92815c9f44f26e60c6c6c99d4ff70744ef)
 - Current Slimi at [f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e)
 
-Here, ?current? refers to the benchmark revision above. The [compatibility comparison](slim_specification.md#compatibility-with-slim) uses a later revision with independent exception classes.
+Here, `current` refers to the benchmark revision above. The [compatibility comparison](slim_specification.md#compatibility-with-slim) uses a later revision with independent exception classes.
 
 All three produced byte-identical HTML for each input with YJIT off and on.
 
@@ -203,7 +203,7 @@ Temple used Ripper for Ruby expressions. The benchmark bundle does not include t
 
 Each run starts a fresh process for each engine in the order shown above. Each operation gets one warm-up batch and five timed batches per input. The [harness](../benchmark/measure.rb) uses a monotonic clock with GC enabled. Loop and call overhead count toward elapsed time.
 
-The [raw runner results](performance.tsv) contain 720 rows. Each row records the median, minimum and maximum batch times per call and median object allocations per call. The engine labels `slim`, `baseline` and `current` follow the order above. Both YJIT settings passed the eight HTML checks before timing began.
+The [raw runner results](../benchmark/performance.tsv) contain 720 rows. Each row records the median, minimum and maximum batch times per call and median object allocations per call. The engine labels `slim`, `baseline` and `current` follow the order above. Both YJIT settings passed the eight HTML checks before timing began.
 
 For each run, take the median of the five batch averages in microseconds per call. The tables show the median and full range of those five run medians. Lower times are faster. Small differences with overlapping ranges may vary across runs.
 
