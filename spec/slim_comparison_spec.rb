@@ -3,11 +3,11 @@
 require_relative 'support/compare_slim'
 
 RSpec.describe SlimComparison do
-  SlimComparison::CASES.select { |example| example[:matching] }.each do |example|
-    it "renders #{example.fetch(:id)} byte for byte" do
+  SlimComparison::CASES.each do |example|
+    it "matches Slim for #{example.fetch(:id)}" do
       [{}, { file: 'example.html.slim' }].each do |options|
         row = described_class.run(example, options)
-        expect(row.fetch(:result)).to eq(:equal), row.inspect
+        expect(row.fetch(:result)).to eq(example[:matching] ? :equal : :same_error), row.inspect
       end
     end
   end
@@ -22,6 +22,12 @@ RSpec.describe SlimComparison do
     row = described_class.run(example, attr_quote: "'")
     expect(row[:slim]).to eq(html: "<p class='test'>&lt;</p>")
     expect(row[:result]).to eq(:equal)
+  end
+
+  it 'compares template lines below attribute helpers' do
+    row = described_class.run({ source: "/ note\np *{\"bad name\" => 1}" }, format: :xml)
+    expect(row[:slimi]).to include(phase: :render, file: '(__TEMPLATE__)', line: 2)
+    expect(row[:result]).to eq(:same_error)
   end
 
   it 'records errors raised during rendering' do
@@ -40,6 +46,6 @@ RSpec.describe SlimComparison do
     expect(described_class.compare(error, { html: '' })).to eq(:outcome)
     expect(described_class.compare(error, error.merge(line: 3))).to eq(:exception)
     expect(described_class.compare(error, error.merge(column: 4))).to eq(:exception)
-    expect(described_class.compare(error, error.merge(message: 'other'))).to eq(:same_error)
+    expect(described_class.compare(error, error.merge(error: 'OtherError', message: 'other'))).to eq(:same_error)
   end
 end
