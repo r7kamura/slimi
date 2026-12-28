@@ -89,7 +89,10 @@ module Slimi
     def compile_document(document, source)
       @attributes = @control = @markup = nil
       @generator = Generator.new(@options.merge(format: @format, xml: @options[:format] == :xml))
-      @generator.generate(source) do
+      @partials = Partial.new(@options).resolve(document) if @options[:include_dirs]
+      sources = [source]
+      @partials&.each_value { |partial| sources << partial.location.source.text }
+      @generator.generate(sources) do
         initialize_dictionary if @options[:logic_less]
         visit_body(document.body)
       end
@@ -162,7 +165,7 @@ module Slimi
     end
 
     def visit_tag(node)
-      return visit_body(Partial.new(@options).parse(node)) if node.name == 'include' && @options[:include_dirs]
+      return visit_body(@partials.fetch(node).body) if @partials && node.name == 'include'
 
       with_spaces(whitespace_markers(node) + whitespace_markers(inline_output(node))) { render_tag(node) }
     end

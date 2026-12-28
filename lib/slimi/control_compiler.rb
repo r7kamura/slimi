@@ -154,7 +154,7 @@ module Slimi
 
         source = "#{source} do"
       end
-      @generator.output_block(source, node.location.start_byte_offset) { @body.call(node.body) }
+      @generator.output_block(source) { @body.call(node.body) }
     end
   end
 end

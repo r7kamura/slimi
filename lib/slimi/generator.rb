@@ -18,6 +18,7 @@ module Slimi
       @source = +''
       @generated_line = 1 if options[:rails]
       @pending_text = +''
+      @block_index = 0
       @tag_index = 0
     end
 
@@ -35,9 +36,9 @@ module Slimi
       append("+'</' << #{name} << '>'")
     end
 
-    def generate(template)
+    def generate(sources)
       @buffer_name = @options[:outvar] || @options[:buffer]
-      @prefix = unused_prefix(template, @buffer_name.to_s)
+      @prefix = unused_prefix(sources, @buffer_name.to_s)
       @buffer_name ||= "#{@prefix}buffer"
       @attributes_name = "#{@prefix}attributes"
       save_buffer if save_buffer?
@@ -108,13 +109,15 @@ module Slimi
       end
     end
 
-    def output_block(source, offset, &)
-      result = "#{@prefix}result_#{offset}"
+    def output_block(source, &)
+      index = @block_index
+      @block_index += 1
+      result = "#{@prefix}result_#{index}"
       ruby("#{result} = #{source}")
       if @options[:disable_capture]
         yield
       else
-        capture(offset, &)
+        capture(index, &)
       end
       ruby('end')
       result
@@ -250,9 +253,9 @@ module Slimi
       ruby('end')
     end
 
-    def capture(offset, &)
+    def capture(index, &)
       outer = @buffer_name
-      @buffer_name = "#{@prefix}capture_#{offset}"
+      @buffer_name = "#{@prefix}capture_#{index}"
       generate_body(&)
     ensure
       @buffer_name = outer
@@ -283,10 +286,10 @@ module Slimi
       ruby('end')
     end
 
-    def unused_prefix(template, buffer_name)
+    def unused_prefix(sources, buffer_name)
       prefix = '_slimi_'
       index = 0
-      while template.include?(prefix) || buffer_name.include?(prefix)
+      while buffer_name.include?(prefix) || sources.any? { |source| source.include?(prefix) }
         index += 1
         prefix = "_slimi#{index}_"
       end
