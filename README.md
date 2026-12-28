@@ -1,10 +1,35 @@
 # Slimi
 
-[Slim](https://github.com/slim-template/slim) template parser that keeps the positions of embedded Ruby code.
+Slimi parses and compiles [Slim](https://github.com/slim-template/slim) templates in Ruby. It tracks the location of embedded Ruby so tools such as [rubocop-slim](https://github.com/r7kamura/rubocop-slim) can inspect the original source.
 
-It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run RuboCop on Slim templates. It can also render templates in the same way as Slim.
+## Trying v1
 
-See the [Slim specification](docs/slim_specification.md) for executable examples and the [syntax tree guide](docs/syntax_tree.md) for the parser API.
+This guide covers the unreleased v1 branch. Use Ruby 3.3 or later. From this checkout, run `bundle install` and use `bundle exec` for the examples below. If you use the Temple parser API, start with the [migration guide](docs/migration.md).
+
+## Syntax tree
+
+A Rails view in app/views/posts/show.html.slim might look like this.
+
+```slim
+article
+  h1 = @post.title
+  p = @post.body
+```
+
+This simplified tree shows zero-based byte ranges with exclusive ends. The document includes the final newline. Each tag covers its header and each output includes the operator.
+
+```text
+Document (0...44)
+└── TagNode "article" (0...7)
+    ├── TagNode "h1" (10...12)
+    │   └── OutputNode (13...26)
+    │       └── content "@post.title" (15...26)
+    └── TagNode "p" (29...30)
+        └── OutputNode (31...43)
+            └── content "@post.body" (33...43)
+```
+
+Learn to write templates in the [Slim guide](docs/slim_guide.md), check exact output in the [executable specification](docs/slim_specification.md) or explore [tree traversal](docs/syntax_tree.md).
 
 ## Performance
 
@@ -25,20 +50,6 @@ Render   Slim   █▊                           1.00×
 
 Compilation includes parsing. Rendering reuses compiled templates. See [detailed results](docs/performance.md) for all eight templates, the previous Slimi implementation and runs with YJIT disabled.
 
-## Installation
-
-Install the gem and add to the application's Gemfile by executing:
-
-```
-bundle add slimi
-```
-
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```
-gem install slimi
-```
-
 ## Usage
 
 ### Parser
@@ -58,15 +69,19 @@ output.content_location.slice # => "user.name"
 `Slimi::Engine.new(options).call(source)` returns Ruby source. The compiler visits the parsed document and uses a generator to emit the rendering code. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
 
 ```ruby
+require 'slimi'
+
 ruby = Slimi::Engine.new.call('p = 1 + 1')
 eval(ruby) # => "<p>2</p>"
 ```
 
 ### Syntax errors
 
-Syntax errors have the line number and the column.
+Check `result.success?` before walking the document. Parser diagnostics in `result.errors` use one-based lines and zero-based character columns. Engine syntax errors count both from one.
 
 ```ruby
+require 'slimi'
+
 begin
   Slimi::Engine.new(file: 'example.slim').call(<<~SLIM)
     div
@@ -91,7 +106,7 @@ MalformedIndentationError at example.slim:3:3
 The `slimi` command reads a Slim template from STDIN and converts it.
 
 ```console
-$ echo 'p = 1 + 1' | slimi render
+$ echo 'p = 1 + 1' | bundle exec slimi render
 <p>2</p>
 ```
 
@@ -117,11 +132,6 @@ Tilt['slimi'].new(format: :html) { 'input(disabled value=name)' }.render(Object.
 
 The Railtie registers a handler for `.slim` templates. It writes to the Action View output buffer and respects HTML-safe values. With Rails template annotations enabled, it wraps HTML views in filename comments.
 
-## Differences from Slim
+## Compatibility
 
-The following features of Slim are not supported:
-
-- Include partials
-- Translator/I18n
-- Logic-less mode
-- Smart text mode
+See the [Slim comparison](docs/slim_specification.md#compatibility-with-slim) for known differences, excluded features and unverified environments. Check [migration steps](docs/migration.md) before switching an existing application.

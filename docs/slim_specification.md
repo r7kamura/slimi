@@ -1,5 +1,43 @@
 # Slim specification
 
+Start with the [Slim guide](slim_guide.md) for a walkthrough. The [test suite](../spec/slim_spec.rb) checks 110 examples here.
+
+| Section | Examples | Checks |
+| --- | ---: | --- |
+| [Rendering](#rendering) | 79 | Slim 5.2.2 and Slimi HTML |
+| [Syntax trees](#syntax-trees) | 27 | Slimi HTML, node structure and source ranges |
+| [Diagnostics](#diagnostics) | 4 | Slimi parser diagnostics and compiler exceptions |
+
+## Compatibility with Slim
+
+A separate comparison used the [upstream tests](https://github.com/slim-template/slim/tree/87c6821/test) with Slim 5.2.2 on Ruby 4.0.10. At [faab935](https://github.com/r7kamura/slimi/tree/faab935), 331 of 362 core and literate cases matched. The 31 differences include tests of error reporting and generated code.
+
+### Known differences
+
+| Cases | What differs |
+| ---: | --- |
+| 15 | Parser errors use Slimi diagnostics. Exception classes and messages differ, and positions can differ too. |
+| 6 | Both reject invalid input, but the exception type or stage of detection differs, for example with duplicate IDs. |
+| 4 | Slim parser settings are separate. Passing the same shortcut options explicitly resolved these cases. |
+| 3 | Markdown interpolation and AsciiDoc are unsupported in the tested cases. |
+| 2 | Ruby backtraces pointed one line earlier in embedded Ruby and nested output. |
+| 1 | Generated ERB uses different escaping code and line breaks. |
+
+A separate Rails 8.1.3 application matched 14 of 15 cases, including partials and block helpers. Slimi lacks Slim's `thread_options` API. [The streaming fix](https://github.com/r7kamura/slimi/tree/f2f0cb4) also yielded matching response bodies and chunk boundaries in the test application.
+
+### Outside the comparison
+
+The other 63 upstream cases cover two groups.
+
+- Slimi does not implement Slim's include plugin, logic-less mode, smart text mode or translator (39 cases). Rails partial rendering is independent of the include plugin.
+- The Slim CLI, Sinatra integration and Tilt extension registration require separate integration tests (24 cases).
+
+### Unverified behavior
+
+The Rails check did not cover other Rails versions or delivery over a network. Compiling templates from open source projects does not establish rendered HTML parity. Of 578 templates, 570 compiled at [8dfdae8](https://github.com/r7kamura/slimi/tree/8dfdae8). The remaining inputs involved front matter, missing Markdown dependencies or mixed ERB. The [benchmark](performance.md) checks HTML equality for its eight inputs only.
+
+## Reading the examples
+
 Run `bundle exec rspec spec/slim_spec.rb` to check these examples. Each level-four heading starts an example. A horizontal rule separates examples under the same heading. Local variables and options are JSON objects.
 
 The renderer receives the final newline of each Slim block. The HTML block's last newline closes the line before the fence. All other whitespace must match exactly.
@@ -12,7 +50,7 @@ Interpolations lists pairs in tree order. Each pair describes the full interpola
 
 Ruby ranges lists `[text, start, end]` for each Ruby expression and splat in tree order, using the same offsets. Omitting this section skips that check.
 
-[Diagnostics](#diagnostics) check both parsing and compilation. The Diagnostic block gives the single message expected from `Slimi.parse`. Parse errors names the exception raised by the compiler within `Slimi::Errors`. The reader removes ???? before parsing. The diagnostic must have zero width at that position. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one.
+[Diagnostics](#diagnostics) check both parsing and compilation. The Diagnostic block gives the single message expected from `Slimi.parse`. Parse errors names the exception raised by the compiler within `Slimi::Errors`. The reader removes `👉👈` before parsing. The diagnostic must have zero width at that position. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one.
 
 Slim uses bare tag names where Haml uses a percent sign. Slim's `<>` adds spaces outside a tag.
 
