@@ -13,7 +13,7 @@ RSpec.describe Slimi::Template do
     it "reports the template line below the attribute helper for #{source}" do
       template = described_class.new('view.slim', 10) { "/ note\n#{source}" }
       expect { template.render }.to raise_error(exception) do |error|
-        expect(error.backtrace.first).to include('generator.rb')
+        expect(error.backtrace.first).to include('attribute_renderer.rb')
         expect(error.backtrace.find { |frame| frame.start_with?('view.slim:') }).to start_with('view.slim:11:')
       end
     end

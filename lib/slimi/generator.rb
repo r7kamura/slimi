@@ -1,174 +1,17 @@
 # frozen_string_literal: true
 
-require 'cgi/escape'
+require 'slimi/attribute_renderer'
 require 'slimi/pretty_printer'
 
 module Slimi
   class Generator
+    extend AttributeRenderer::Helpers
+
+    Attributes = AttributeRenderer
+    DynamicTagAttributes = AttributeRenderer::DynamicTagAttributes
+    MERGE_ATTRS = AttributeRenderer::MERGE_ATTRS
     Pretty = PrettyPrinter
-
-    MERGE_ATTRS = { 'class' => ' ' }.freeze
-
-    class Attributes
-      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
-        @attr_quote = attr_quote
-        @html = html
-        @hyphen_underscore_attrs = hyphen_underscore_attrs
-        @use_html_safe = use_html_safe
-        @merge_attrs = merge_attrs
-        @attributes = {}
-      end
-
-      def add(name, value, escape:)
-        if %w[aria data].include?(name) && value.is_a?(::Hash)
-          expand(name, value, escape)
-        else
-          store(name, value, escape)
-        end
-      end
-
-      def render(sort_attrs:)
-        sort_attrs ? @attributes.sort.map(&:last).join : @attributes.values.join
-      end
-
-      private
-
-      def expand(name, value, escape)
-        if value.is_a?(::Hash)
-          value.each do |key, child|
-            key = key.to_s.tr('_', '-') if @hyphen_underscore_attrs
-            expand("#{name}-#{key}", child, escape)
-          end
-        else
-          store(name, value.equal?(true) || value.to_s, escape)
-        end
-      end
-
-      def store(name, value, escape)
-        rendered = Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html, merge_attrs: @merge_attrs, use_html_safe: @use_html_safe)
-        return if rendered.empty?
-
-        raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
-        raise Errors::MultipleAttributesError, "Multiple #{name} attributes specified" if @attributes.key?(name)
-
-        @attributes[name] = rendered
-      end
-    end
-
-    def self.escape(value, use_html_safe)
-      text = value.to_s
-      return text if use_html_safe && (html_safe?(text) || html_safe?(value))
-
-      ::CGI.escapeHTML(text)
-    end
-
-    def self.html_safe?(value)
-      value.respond_to?(:html_safe?) && value.html_safe?
-    end
-
-    def self.attribute(name, value, attr_quote: '"', escape: true, html: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
-      if merge_attrs[name]
-        value = value.to_s
-        return '' if value.empty?
-      else
-        return '' unless value
-        return " #{name}" if html && value.equal?(true)
-
-        value = '' if value.equal?(true)
-      end
-      %( #{name}=#{attr_quote}#{escape ? escape(value, use_html_safe) : value}#{attr_quote})
-    end
-
-    def self.merged_value(values, separator)
-      return values.first.to_s if values.one? && !values.first.is_a?(::Array)
-
-      values.flatten.map(&:to_s).reject(&:empty?).join(separator)
-    end
-
-    class SplatAttributes
-      HYPHEN_NAMES = %w[aria data].freeze
-      INVALID_ATTRIBUTE_NAME_REGEXP = %r{[\s\0"'>/=]}
-
-      def initialize(attr_quote: '"', html: false, hyphen_underscore_attrs: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)
-        @attr_quote = attr_quote
-        @html = html
-        @hyphen_underscore_attrs = hyphen_underscore_attrs
-        @use_html_safe = use_html_safe
-        @merge_attrs = merge_attrs
-        @attributes = {}
-      end
-
-      def static(name, value)
-        store(name, value)
-      end
-
-      def code(name, escape, value)
-        if (separator = @merge_attrs[name])
-          merge_attribute(name, escape, value, separator)
-        elsif HYPHEN_NAMES.include?(name) && value.is_a?(::Hash)
-          hyphen(name, escape, value)
-        elsif value != false && !value.nil?
-          store(name, rendered_code_value(escape, value))
-        end
-      end
-
-      def splat(value)
-        value.each { |name, child| code(name.to_s, true, child) }
-      end
-
-      def render(sort_attrs:)
-        attributes = sort_attrs ? @attributes.sort : @attributes
-        attributes.map { |name, value| render_attribute(name, value) }.join
-      end
-
-      private
-
-      def merge_attribute(name, escape, value, separator)
-        value = value.is_a?(::Array) ? value.join(separator) : value.to_s
-        store(name, escape_html(escape, value)) unless value.empty?
-      end
-
-      def hyphen(name, escape, value)
-        if value.is_a?(::Hash)
-          value.each do |key, child|
-            key = key.to_s.tr('_', '-') if @hyphen_underscore_attrs
-            hyphen("#{name}-#{key}", escape, child)
-          end
-        else
-          store(name, rendered_hyphen_value(escape, value))
-        end
-      end
-
-      def rendered_code_value(escape, value)
-        value.equal?(true) || escape_html(escape, value.to_s)
-      end
-
-      def rendered_hyphen_value(escape, value)
-        value.equal?(true) || escape_html(escape, value)
-      end
-
-      def store(name, value)
-        raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if INVALID_ATTRIBUTE_NAME_REGEXP.match?(name)
-
-        if @attributes.key?(name)
-          raise "Multiple #{name} attributes specified" unless @merge_attrs[name]
-
-          @attributes[name] = "#{@attributes[name]}#{@merge_attrs[name]}#{value}"
-        else
-          @attributes[name] = value
-        end
-      end
-
-      def render_attribute(name, value)
-        return " #{name}" if @html && value.equal?(true)
-
-        %( #{name}=#{@attr_quote}#{value unless value.equal?(true)}#{@attr_quote})
-      end
-
-      def escape_html(escape, value)
-        escape ? Generator.escape(value, @use_html_safe) : value.to_s
-      end
-    end
+    SplatAttributes = AttributeRenderer::SplatAttributes
 
     def initialize(options = {})
       @options = options
@@ -182,17 +25,10 @@ module Slimi
       @tag_index = 0
     end
 
-    class DynamicTagAttributes < SplatAttributes
-      def with_tag_name(default_tag)
-        tag = @attributes.delete('tag').to_s
-        yield(tag.empty? ? default_tag : tag)
-      end
-    end
-
     def open_dynamic_tag(default_tag, sort_attrs:)
       @tag_index += 1
       name = "#{@prefix}tag_#{@tag_index}"
-      ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new(#{collection_options})")
+      ruby("#{@attributes_name} = ::Slimi::AttributeRenderer::DynamicTagAttributes.new(#{collection_options})")
       yield
       ruby("#{@attributes_name}.with_tag_name(#{default_tag.dump}) do |#{name}|")
       append("+'<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
@@ -271,7 +107,7 @@ module Slimi
 
       expression = @pretty.expression(expression) if @pretty
       if @use_html_safe
-        append("::Slimi::Generator.escape((#{expression}\n), true)")
+        append("::Slimi::AttributeRenderer.escape((#{expression}\n), true)")
       else
         append("::CGI.escapeHTML((#{expression}\n).to_s)")
       end
@@ -291,7 +127,7 @@ module Slimi
 
     def collect_attributes(expand:, sort_attrs:)
       @collecting_attributes = true
-      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{collection_options(expand:)})")
+      ruby("#{@attributes_name} = ::Slimi::AttributeRenderer.new(#{collection_options(expand:)})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
@@ -301,18 +137,18 @@ module Slimi
       value = escaped_static_value(value, escape) unless value.equal?(true)
       return dynamic_attribute(name, value.inspect, escape: false) if @collecting_attributes
 
-      text(Generator.attribute(name, value, attr_quote: @attr_quote, escape: false, html: @html, merge_attrs: @merge_attrs))
+      text(AttributeRenderer.attribute(name, value, attr_quote: @attr_quote, escape: false, html: @html, merge_attrs: @merge_attrs))
     end
 
     def string_expression(expression, escape)
       value = "(#{expression}\n).to_s"
       return value unless escape?(escape)
 
-      @use_html_safe ? "::Slimi::Generator.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
+      @use_html_safe ? "::Slimi::AttributeRenderer.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
     end
 
     def merged_expression(expression, escape, separator)
-      string_expression("::Slimi::Generator.merged_value([#{expression}\n], #{separator.dump})", escape)
+      string_expression("::Slimi::AttributeRenderer.merged_value([#{expression}\n], #{separator.dump})", escape)
     end
 
     def dynamic_attribute(name, expression, escape: true)
@@ -322,7 +158,7 @@ module Slimi
       arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
       return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
 
-      append("::Slimi::Generator.attribute(#{arguments}, #{attribute_options})")
+      append("::Slimi::AttributeRenderer.attribute(#{arguments}, #{attribute_options})")
     end
 
     def splat_interpolated_attribute(name, expression)
@@ -330,7 +166,7 @@ module Slimi
     end
 
     def collect_splat_attributes(sort_attrs:)
-      ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new(#{collection_options})")
+      ruby("#{@attributes_name} = ::Slimi::AttributeRenderer::SplatAttributes.new(#{collection_options})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
     end
@@ -348,7 +184,7 @@ module Slimi
     end
 
     def escaped_static_value(value, escape)
-      escape?(escape) ? Generator.escape(value, @use_html_safe) : value
+      escape?(escape) ? AttributeRenderer.escape(value, @use_html_safe) : value
     end
 
     def raw(expression)
@@ -386,7 +222,7 @@ module Slimi
       ruby("#{value} = (#{expression}\n)")
       ruby("if #{value}")
       ruby("if #{value}.equal?(true)")
-      text(Generator.attribute(name, true, html: @html))
+      text(AttributeRenderer.attribute(name, true, html: @html))
       ruby('else')
       text(%( #{name}="))
       escape ? escaped(value) : raw(value)

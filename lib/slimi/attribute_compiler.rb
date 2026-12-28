@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require 'slimi/attribute_renderer'
+
 module Slimi
   class AttributeCompiler
     def initialize(generator, options, sort_attrs:, expression:)
       @generator = generator
       @options = options
-      @merge_attrs = options.fetch(:merge_attrs, Generator::MERGE_ATTRS)
+      @merge_attrs = options.fetch(:merge_attrs, AttributeRenderer::MERGE_ATTRS)
       @sort_attrs = sort_attrs
       @expression = expression
     end
@@ -65,7 +67,7 @@ module Slimi
       if attributes.one? && (!separator || attributes.first.value.instance_of?(StringNode))
         visit_attribute_value(name, attributes.first)
       elsif attributes.all?(ShorthandAttributeNode) && separator
-        @generator.literal_attribute(name, Generator.merged_value(attributes.map(&:value), separator))
+        @generator.literal_attribute(name, AttributeRenderer.merged_value(attributes.map(&:value), separator))
       else
         merge_attributes(name, attributes, separator)
       end

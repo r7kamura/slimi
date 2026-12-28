@@ -4,6 +4,7 @@ require_relative 'slimi/version'
 
 module Slimi
   autoload :AttributeNode, 'slimi/attribute_node'
+  autoload :AttributeRenderer, 'slimi/attribute_renderer'
   autoload :Compiler, 'slimi/compiler'
   autoload :ContainerNode, 'slimi/container_node'
   autoload :ControlNode, 'slimi/control_node'
