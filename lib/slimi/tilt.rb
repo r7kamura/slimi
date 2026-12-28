@@ -14,7 +14,7 @@ module Slimi
 
     def evaluate(...)
       super
-    rescue ::StandardError => e
+    rescue ::StandardError, ::ScriptError => e
       translate_backtrace(e)
       raise
     end

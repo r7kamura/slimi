@@ -35,4 +35,28 @@ RSpec.describe Slimi::Command do
     expect(output).to be_empty
     expect(errors).to include('NotImplementedError', 'Use --trace')
   end
+
+  it 'reports the template line for script errors in a trace' do
+    output, errors, status = run_command('--trace', '--stdin', input: '- raise NotImplementedError')
+    expect(status).not_to be_success
+    expect(output).to be_empty
+    expect(errors).to start_with('(__TEMPLATE__):1:')
+    expect(errors).to include('NotImplementedError', 'exe/slimi')
+  end
+
+  it 'identifies the installed executable and version' do
+    output, errors, status = run_command('--version')
+    expect(status).to be_success, errors
+    expect(output).to eq("Slimi #{Slimi::VERSION}\n")
+  end
+
+  it 'executes Rails output with an Action View buffer' do
+    require 'action_view'
+    output, errors, status = run_command('--rails', '--stdin', input: 'p Hello #{name}!')
+    expect(status).to be_success, errors
+    context = binding
+    context.local_variable_set(:name, 'A<&')
+    context.local_variable_set(:output_buffer, ActionView::OutputBuffer.new)
+    expect(context.eval(output).to_s.b).to eq('<p>Hello A&lt;&amp;!</p>'.b)
+  end
 end

@@ -29,16 +29,16 @@ module Slimi
 
     def parser
       ::OptionParser.new do |flags|
-        flags.banner = 'Usage: slimi [options] [input] [output]'
-        flags.on('-c', '--compile', 'Compile to Ruby') { @compile = true }
+        flags.banner = 'Usage: slimi [options]'
+        flags.on('-s', '--stdin', 'Read input from standard input instead of an input file') { @stdin = true }
+        flags.on('--trace', 'Show a full traceback on error') { @trace = true }
+        flags.on('-c', '--compile', 'Compile only but do not run') { @compile = true }
         flags.on('-e', '--erb', 'Convert to ERB') { @erb = true }
-        flags.on('-l', '--locals DATA', 'Set locals from JSON, YAML or a Ruby hash') { |data| @locals = locals(data) }
-        flags.on('-o', '--option NAME=CODE', 'Set a template option') { |pair| apply_option(pair) }
-        flags.on('-p', '--pretty', 'Indent HTML') { @settings[:pretty] = true }
-        flags.on('-r', '--require LIBRARY', 'Load a Ruby library') { |library| require library.strip }
-        flags.on('--rails', 'Compile for Action View') { @rails = true }
-        flags.on('-s', '--stdin', 'Read from standard input') { @stdin = true }
-        flags.on('--trace', 'Show the backtrace') { @trace = true }
+        flags.on('--rails', 'Generate rails compatible code (Implies --compile)') { @rails = true }
+        flags.on('-r', '--require library', 'Load library or plugin with -r slimi/plugin') { |library| require library.strip }
+        flags.on('-p', '--pretty', 'Produce pretty html') { @settings[:pretty] = true }
+        flags.on('-o', '--option name=code', 'Set slimi option') { |pair| apply_option(pair) }
+        flags.on('-l', '--locals Hash|YAML|JSON', 'Set local variables') { |data| @locals = locals(data) }
         flags.on('-h', '--help', 'Show this message') do
           puts flags
           exit
