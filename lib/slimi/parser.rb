@@ -3,6 +3,10 @@
 module Slimi
   class Parser
     DELIMITERS = { '(' => ')', '[' => ']', '{' => '}' }.freeze
+    OPENING = /[({\[]/
+    HEADER_PATTERN = ->(opening) { /(ruby|javascript|css|markdown)(?=(?:[ \t]|#{opening.source})[^\r\n]*:)/ }
+    EMBEDDED_ATTRIBUTE_HEADER = HEADER_PATTERN.call(OPENING)
+    private_constant :OPENING, :HEADER_PATTERN, :EMBEDDED_ATTRIBUTE_HEADER
     SHORTCUTS = { '#' => { attr: 'id' }.freeze, '.' => { attr: 'class' }.freeze }.freeze
     SPLAT = /\*(?=\S)/
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
@@ -15,7 +19,7 @@ module Slimi
       @filename = filename || file
       @default_tag = default_tag.dup
       @delimiters = attr_list_delims || {}
-      @opening = @delimiters.equal?(DELIMITERS) ? /[({\[]/ : ::Regexp.union(@delimiters.keys)
+      @opening = @delimiters.equal?(DELIMITERS) ? OPENING : ::Regexp.union(@delimiters.keys)
       @attribute_name = if @delimiters.equal?(DELIMITERS)
                           ATTRIBUTE
                         else
@@ -106,8 +110,8 @@ module Slimi
     end
 
     def embedded_attribute_header
-      pattern = /(ruby|javascript|css|markdown)(?=(?:[ \t]|#{@opening.source})[^\r\n]*:)/
-      @scanner.skip(pattern) && @scanner[1]
+      @embedded_attribute_header ||= @opening.equal?(OPENING) ? EMBEDDED_ATTRIBUTE_HEADER : HEADER_PATTERN.call(@opening)
+      @scanner.skip(@embedded_attribute_header) && @scanner[1]
     end
 
     def embedded_with_attributes(start, name)
