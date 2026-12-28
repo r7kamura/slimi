@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require 'slimi/generator'
+require 'slimi/attribute_renderer'
 require 'slimi/errors'
 
-RSpec.describe Slimi::Generator::SplatAttributes do
+RSpec.describe Slimi::AttributeRenderer::SplatAttributes do
   subject(:attributes) do
     described_class.new
   end

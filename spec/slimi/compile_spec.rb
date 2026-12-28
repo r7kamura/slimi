@@ -122,6 +122,20 @@ RSpec.describe Slimi, '.compile' do
     end
   end
 
+  it 'renders compiled attributes and dynamic tags without loading the generator again' do
+    source = "div class=value title=value\np *{id: value} = value\n*{tag: :span} hi"
+    ruby = described_class.compile(source, pretty: true, use_html_safe: true)
+    hide_const('Slimi::Generator')
+    value = '<'
+    expect(eval(ruby, binding)).to eq(<<~HTML.chomp)
+      <div class="&lt;" title="&lt;"></div>
+      <p id="&lt;">
+        &lt;
+      </p>
+      <span>hi</span>
+    HTML
+  end
+
   it 'renders text without position metadata' do
     expect(eval(described_class.compile('| 1'))).to eq('1')
   end

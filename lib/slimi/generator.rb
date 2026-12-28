@@ -4,13 +4,7 @@ require 'slimi'
 
 module Slimi
   class Generator
-    extend AttributeRenderer::Helpers
-
-    Attributes = AttributeRenderer
-    DynamicTagAttributes = AttributeRenderer::DynamicTagAttributes
     MERGE_ATTRS = AttributeRenderer::MERGE_ATTRS
-    Pretty = PrettyPrinter
-    SplatAttributes = AttributeRenderer::SplatAttributes
 
     def initialize(options = {})
       @options = options
