@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi/escape'
 require 'slimi'
 
 module Slimi
@@ -171,14 +172,14 @@ module Slimi
     end
 
     def visit_document_engine(node)
-      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node)) do |text|
+      visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node), markdown: node.name == 'markdown') do |text|
         EmbeddedRenderer.new(node.name, @options).render(text)
       end
     end
 
-    def visit_verbatim_text(node, inline:)
+    def visit_verbatim_text(node, inline:, markdown: false)
       expressions = []
-      marker = interpolation_marker(node.content_location.slice, converted: block_given?) if node.is_a?(InterpolatedTextNode)
+      marker = interpolation_marker(node, markdown:, converted: block_given?)
       text = verbatim_text(node, marker, expressions)
       text = normalize_content(text, inline:).gsub('\#{', '#{')
       text = yield text if block_given?
@@ -198,7 +199,12 @@ module Slimi
       raise Errors::CompileError, 'Embedded converter did not preserve interpolation markers'
     end
 
-    def interpolation_marker(text, converted:)
+    def interpolation_marker(node, markdown:, converted:)
+      return unless node.is_a?(InterpolatedTextNode)
+
+      text = node.content_location.slice
+      return markdown_marker(node, text) if markdown
+
       if converted
         require 'digest/sha2'
 
@@ -208,6 +214,17 @@ module Slimi
       index = 0
       index += 1 while text.include?("%slimi#{index}%")
       "%slimi#{index}%"
+    end
+
+    def markdown_marker(node, text)
+      tag = markdown_tag(node)
+      decoded = ::CGI.unescapeHTML(text)
+      tag += '-' while decoded.include?("%slimi#{tag}%")
+      "%slimi#{tag}%"
+    end
+
+    def markdown_tag(node)
+      node.object_id.abs.to_s(36)
     end
 
     def verbatim_text(node, marker, expressions)
