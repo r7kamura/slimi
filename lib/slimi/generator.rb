@@ -189,6 +189,18 @@ module Slimi
       append("::CGI.escapeHTML((#{expression}\n).to_s)")
     end
 
+    def output_block(source, offset, &)
+      result = "#{@prefix}result_#{offset}"
+      ruby("#{result} = #{source}")
+      if @options[:disable_capture]
+        yield
+      else
+        capture(offset, &)
+      end
+      ruby('end')
+      result
+    end
+
     def collect_attributes(sort_attrs:)
       @collecting_attributes = true
       ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new")
@@ -246,6 +258,14 @@ module Slimi
     end
 
     private
+
+    def capture(offset, &)
+      outer = @buffer_name
+      @buffer_name = "#{@prefix}capture_#{offset}"
+      generate_body(&)
+    ensure
+      @buffer_name = outer
+    end
 
     def unused_prefix(template)
       return '_slimi_' unless template.include?('_slimi_')
