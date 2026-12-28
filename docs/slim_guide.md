@@ -166,8 +166,6 @@ user.name
 
 The output node's location includes the operator. Its `content_location` spans just the Ruby expression. Use `String#byteslice` with the zero-based byte offsets and exclude the end offset.
 
-The location, traversal and tree dump code adapts [Hamli v1.0.0](https://github.com/r7kamura/hamli/tree/v1.0.0) under its [MIT license](../LICENSE.txt).
-
 ## Errors
 
 Parser diagnostics in `result.errors` and syntax errors from `Slimi.compile` use one-based lines and zero-based character columns. Slimi defines its own exceptions under `Slimi::Errors`.
