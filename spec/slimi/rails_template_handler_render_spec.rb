@@ -30,6 +30,16 @@ RSpec.describe Slimi::RailsTemplateHandler do
     expect(result).to eq(html)
   end
 
+  context 'with safe strings in attributes' do
+    let(:source) do
+      'p class=safe title="#{safe}#{unsafe}"'
+    end
+
+    it 'escapes only the unsafe interpolation' do
+      expect(template.render(view, locals)).to eq(html)
+    end
+  end
+
   it 'streams the annotated template into the provided buffer' do
     allow(ActionView::Base).to receive(:annotate_rendered_view_with_filenames).and_return(true)
     chunks = []

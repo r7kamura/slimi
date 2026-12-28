@@ -64,6 +64,8 @@ module Slimi
     end
 
     def self.class_names(values)
+      return values.first.to_s if values.one? && !values.first.is_a?(::Array)
+
       values.flatten.map(&:to_s).reject(&:empty?).join(' ')
     end
 
@@ -255,7 +257,9 @@ module Slimi
 
     def string_expression(expression, escape)
       value = "(#{expression}\n).to_s"
-      escape ? "::CGI.escapeHTML(#{value})" : value
+      return value unless escape
+
+      @use_html_safe ? "::Slimi::Generator.escape(#{value}, true).to_str" : "::CGI.escapeHTML(#{value})"
     end
 
     def class_expression(expression, escape)
