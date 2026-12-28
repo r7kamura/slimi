@@ -49,7 +49,7 @@ Slimi tracks the source location of each node. [rubocop-slim](https://github.com
 
 ## Performance
 
-We compared Slimi with Slim 5.2.2 using a [typical Slim template](benchmark/templates/typical.slim) on Ruby 4.1.0 with YJIT enabled.
+We compared Slimi 1.0.0 with Slim 5.2.2 using a typical Slim template on Ruby 4.1.0 with YJIT enabled.
 
 ```text
 Throughput (higher is faster)
