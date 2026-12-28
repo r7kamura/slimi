@@ -186,8 +186,9 @@ module Slimi
     end
 
     def generate(template)
-      @prefix = unused_prefix(template)
-      @buffer_name = @options[:outvar] || @options[:buffer] || "#{@prefix}buffer"
+      @buffer_name = @options[:outvar] || @options[:buffer]
+      @prefix = unused_prefix(template, @buffer_name.to_s)
+      @buffer_name ||= "#{@prefix}buffer"
       @attributes_name = "#{@prefix}attributes"
       save_buffer if save_buffer?
       generate_body do
@@ -342,12 +343,14 @@ module Slimi
       ruby('end')
     end
 
-    def unused_prefix(template)
-      return '_slimi_' unless template.include?('_slimi_')
-
-      index = 1
-      index += 1 while template.include?("_slimi#{index}_")
-      "_slimi#{index}_"
+    def unused_prefix(template, buffer_name)
+      prefix = '_slimi_'
+      index = 0
+      while template.include?(prefix) || buffer_name.include?(prefix)
+        index += 1
+        prefix = "_slimi#{index}_"
+      end
+      prefix
     end
   end
 end
