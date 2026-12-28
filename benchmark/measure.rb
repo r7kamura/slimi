@@ -41,7 +41,7 @@ end
 
 def compare(engine, source)
   parse = parse_operation(engine, source)
-  compile = -> { engine::Engine.new.call(source) }
+  compile = engine.respond_to?(:compile) ? -> { engine.compile(source) } : -> { engine::Engine.new.call(source) }
   parsed = parse.call
   abort parsed.errors.map(&:message).join("\n") if engine.respond_to?(:parse) && !parsed.success?
   render = renderer(compile.call)

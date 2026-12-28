@@ -13,7 +13,6 @@ module Slimi
   autoload :Document, 'slimi/document'
   autoload :EmbeddedNode, 'slimi/embedded_node'
   autoload :EmbeddedRubyNode, 'slimi/embedded_ruby_node'
-  autoload :Engine, 'slimi/engine'
   autoload :Errors, 'slimi/errors'
   autoload :Generator, 'slimi/generator'
   autoload :HtmlCommentNode, 'slimi/html_comment_node'

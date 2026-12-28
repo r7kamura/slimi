@@ -1,15 +1,18 @@
 # frozen_string_literal: true
 
 require 'slimi'
+require 'slimi/template_compilation'
 require 'slimi/template_line_map'
 require 'tilt'
 
 module Slimi
   class Template < ::Tilt::Template
+    include TemplateCompilation
+
     def prepare
       metadata[:mime_type] = options.fetch(:mime_type, 'text/html')
       source_map = {}
-      @source = Engine.new(options.merge(file:, source_map:)).call(data)
+      @source = compile_template(data, **options, file:, source_map:)
       @template_lines = TemplateLineMap.new(source_map).call(@source, line)
     end
 

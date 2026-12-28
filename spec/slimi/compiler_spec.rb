@@ -70,10 +70,10 @@ RSpec.describe Slimi::Compiler do
       "- if false\n  = raise\np after",
       "div\n  - if true\n    - if false\n      p no\n    - else\n      p yes\n  p after"
     ].each do |source|
-      it "matches Slim with Engine and Compiler for #{source.inspect}" do
+      it "matches Slim with both compile entry points for #{source.inspect}" do
         name = %q(<A & B>"')
         expected = Slim::Template.new { source }.render(self, name:)
-        expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
+        expect(eval(Slimi.compile(source), binding)).to eq(expected)
         expect(eval(described_class.new.call(source), binding)).to eq(expected)
       end
     end

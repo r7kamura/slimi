@@ -32,7 +32,7 @@ RSpec.describe Slimi::Compiler do
       it "matches Slim for #{source.inspect}" do
         items = ['', '<', '&']
         expected = Slim::Template.new { source }.render(self, items: items.dup)
-        expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
+        expect(eval(Slimi.compile(source), binding)).to eq(expected)
       end
     end
 
@@ -41,7 +41,7 @@ RSpec.describe Slimi::Compiler do
       helpers = [->(&block) { [block.call, block.call].join('/') }]
       values = %w[< & unused]
       expected = Slim::Template.new { source }.render(self, helpers: helpers.dup, values: values.dup)
-      expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected).and eq('&lt;/&amp;')
+      expect(eval(Slimi.compile(source), binding)).to eq(expected).and eq('&lt;/&amp;')
       expect(helpers).to be_empty
       expect(values).to eq(['unused'])
     end
@@ -53,7 +53,7 @@ RSpec.describe Slimi::Compiler do
         'done'
       end]
       expected = Slim::Template.new(disable_capture: true) { source }.render(self, helpers:)
-      expect(eval(Slimi::Engine.new(disable_capture: true).call(source), binding)).to eq(expected)
+      expect(eval(Slimi.compile(source, disable_capture: true), binding)).to eq(expected)
     end
 
     it 'only evaluates the selected expressions once per iteration' do
@@ -61,7 +61,7 @@ RSpec.describe Slimi::Compiler do
       values = [1, '<', 2, '&', 'unused']
       reference = values.dup
       expected = Slim::Template.new { source }.render(self, values: reference)
-      expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected).and eq('&lt;&')
+      expect(eval(Slimi.compile(source), binding)).to eq(expected).and eq('&lt;&')
       expect(values).to eq(reference).and eq(['unused'])
     end
 

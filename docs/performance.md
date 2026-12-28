@@ -77,7 +77,7 @@ whitespace           off   ████████▊                    7.51×
 
 ## Compile
 
-Each batch calls `Engine.new.call(source)` 100 times. This includes parsing and generating Ruby source. Parse and compile times overlap.
+The recorded runs called `Engine.new.call(source)` 100 times per batch. The harness now uses `Slimi.compile(source)` when available. This includes parsing and generating Ruby source. Parse and compile times overlap.
 
 ```text
 Throughput (higher is faster)

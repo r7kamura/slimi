@@ -15,7 +15,8 @@ RSpec.describe Slimi, '.compile' do
       abort if defined?(Temple) || defined?(Tilt)
       abort unless Slimi.autoload?(:Compiler) && Slimi.autoload?(:Generator)
       print eval(Slimi.compile('p = 1 + 1'))
-      abort unless Slimi.autoload?(:Engine) && Slimi.autoload?(:Template)
+      abort if defined?(Slimi::Engine)
+      abort unless Slimi.autoload?(:Template)
     RUBY
     output, errors, status = Open3.capture3(RbConfig.ruby, '-Ilib', '-e', program)
     expect(status).to be_success, errors

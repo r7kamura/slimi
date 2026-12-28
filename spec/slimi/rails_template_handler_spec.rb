@@ -40,6 +40,20 @@ RSpec.describe Slimi::RailsTemplateHandler do
       nil
     end
 
+    it 'reports the template identifier and syntax error position' do
+      expect { handler.call(template, "div\n  $\n") }.to raise_error(Slimi::Parser::SyntaxError) do |error|
+        expect([error.file, error.lineno, error.column]).to eq([identifier, 2, 2])
+        expect(error.backtrace.first).to eq("#{identifier}:2")
+      end
+    end
+
+    it 'applies shortcut overrides only to the configured handler' do
+      allow(Slimi::Parser).to receive(:options).and_return({ shortcut: { '.' => { attr: 'id' } } })
+      custom = described_class.new(shortcut: { '.' => { attr: 'title' } })
+      expect(eval(custom.call(template, '.x'), binding).to_s).to eq('<div title="x"></div>')
+      expect(eval(handler.call(template, '.x'), binding).to_s).to eq('<div id="x"></div>')
+    end
+
     it 'allows Rails to stream the template' do
       expect(template.supports_streaming?).to be(true)
     end

@@ -45,11 +45,11 @@ RSpec.describe 'Slim' do
 
   it 'raises instead of dropping a disabled JavaScript engine' do
     source = "javascript:\n  a\n"
-    expect { Slimi::Engine.new(disable_engines: [:javascript]).call(source) }.to raise_error(Slimi::Errors::CompileError, /javascript is disabled/)
+    expect { Slimi.compile(source, disable_engines: [:javascript]) }.to raise_error(Slimi::Errors::CompileError, /javascript is disabled/)
   end
 
   it 'raises instead of dropping an unknown doctype' do
-    expect { Slimi::Engine.new.call("doctype unknown\n") }.to raise_error(ArgumentError, /Invalid doctype unknown/)
+    expect { Slimi.compile("doctype unknown\n") }.to raise_error(ArgumentError, /Invalid doctype unknown/)
   end
 
   it 'identifies the missing converter when Tilt cannot load it' do

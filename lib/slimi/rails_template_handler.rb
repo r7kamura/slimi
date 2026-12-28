@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'slimi/template_compilation'
+
 module Slimi
   # Render Slim template in response to requests from Rails.
   class RailsTemplateHandler
@@ -24,6 +26,8 @@ module Slimi
 
     # Render HTML from given source and options.
     class Renderer
+      include TemplateCompilation
+
       # @param [String] source
       # @param [ActionView::Template] template
       def initialize(
@@ -38,23 +42,18 @@ module Slimi
 
       # @return [String]
       def call
-        engine.call(source)
+        compile_template(source, **compiler_options)
       end
 
       private
 
-      # @return [Slimi::Engine]
-      def engine
-        Engine.new(engine_options)
+      # @return [Hash{Symbol => Object}]
+      def compiler_options
+        @options.merge(default_options, amble_options)
       end
 
       # @return [Hash{Symbol => Object}]
-      def engine_options
-        @options.merge(engine_default_options, engine_amble_options)
-      end
-
-      # @return [Hash{Symbol => Object}]
-      def engine_default_options
+      def default_options
         {
           buffer: '@output_buffer',
           disable_capture: true,
@@ -66,7 +65,7 @@ module Slimi
       end
 
       # @return [Hash{Symbol => Object}]
-      def engine_amble_options
+      def amble_options
         if with_annotate_rendered_view_with_filenames?
           {
             postamble: "<!-- END #{@template.short_identifier} -->\n",

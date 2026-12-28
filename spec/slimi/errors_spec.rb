@@ -38,7 +38,7 @@ RSpec.describe Slimi::Errors do
         end
 
         begin
-          Slimi::Engine.new(file: 'view.slim').call("p\ndiv/ hi")
+          Slimi::Template.new('view.slim') { "p\ndiv/ hi" }
           abort 'Expected a syntax error'
         rescue Slimi::Errors::SlimSyntaxError => error
           abort unless error.is_a?(Slimi::Parser::SyntaxError)

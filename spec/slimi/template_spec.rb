@@ -4,6 +4,22 @@ require 'slim'
 require 'slimi/tilt'
 
 RSpec.describe Slimi::Template do
+  it 'prefers filename over the Tilt file for syntax errors' do
+    expect { described_class.new('view.slim', filename: 'custom.slim') { "div\n  $\n" } }.to raise_error(Slimi::Parser::SyntaxError) do |error|
+      expect([error.file, error.lineno, error.column]).to eq(['custom.slim', 2, 2])
+      expect(error.backtrace.first).to eq('custom.slim:2')
+    end
+  end
+
+  it 'replaces nested parser settings only for the current template' do
+    defaults = { shortcut: { '.' => { attr: 'id', additional_attrs: { title: 'default' } } } }
+    allow(Slimi::Parser).to receive(:options).and_return(defaults)
+    custom = described_class.new(shortcut: { '.' => { attr: 'title' } }) { '.x' }
+    expect(custom.render).to eq('<div title="x"></div>')
+    expect(described_class.new { '.x' }.render).to eq('<div id="x" title="default"></div>')
+    expect(eval(Slimi.compile('.x'))).to eq('<div class="x"></div>')
+  end
+
   it 'renders locals through the registered Tilt extension' do
     source = 'input(disabled value=name title="")'
     expected = Slim::Template.new(format: :html) { source }.render(nil, name: '<&')

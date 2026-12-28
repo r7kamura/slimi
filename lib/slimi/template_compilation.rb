@@ -3,23 +3,18 @@
 require 'slimi'
 
 module Slimi
-  class Engine
-    attr_reader :options
+  module TemplateCompilation
+    private
 
-    def initialize(options = {})
-      @options = Parser.options.merge(options)
-    end
-
-    def call(source)
+    def compile_template(source, **options)
+      options = Parser.options.merge(options)
       Slimi.compile(source, **options)
     rescue TemplateError => e
-      error = syntax_error(e)
+      error = syntax_error(e, options)
       raise error, error.message, ["#{error.file}:#{error.lineno}", *e.backtrace]
     end
 
-    private
-
-    def syntax_error(error)
+    def syntax_error(error, options)
       Parser::SyntaxError.new(
         column: error.column,
         error: error.diagnostic.message,

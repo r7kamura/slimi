@@ -24,7 +24,7 @@ five batches after one warm-up batch. Run on an idle machine.
 - parse calls Slimi.parse when available and Parser.new.call otherwise,
   500 times per batch. The initial untimed call checks for diagnostics
   from Slimi.parse and stops the run if any are reported.
-- compile calls Engine.new.call 100 times, including parsing.
+- compile calls Slimi.compile when available and Engine.new.call otherwise, 100 times, including parsing.
 - render calls a method built once from the generated Ruby 50,000 times.
   This includes passing locals and excludes preparing the data.
 

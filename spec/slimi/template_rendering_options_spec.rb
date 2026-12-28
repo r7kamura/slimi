@@ -3,7 +3,7 @@
 require 'slim'
 require 'slimi'
 
-RSpec.describe Slimi::Engine do
+RSpec.describe Slimi::Template do
   def render(template, source, options = {})
     template.new(options) { source }.render.b
   end
@@ -26,7 +26,7 @@ RSpec.describe Slimi::Engine do
   end
 
   it 'rejects duplicate unmergeable attributes during preparation' do
-    expect { Slimi::Template.new { "p a='x' a='y'" } }.to raise_error(Slimi::Errors::MultipleAttributesError, 'Multiple a attributes specified')
+    expect { described_class.new { "p a='x' a='y'" } }.to raise_error(Slimi::Errors::MultipleAttributesError, 'Multiple a attributes specified')
   end
 
   [

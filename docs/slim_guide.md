@@ -134,6 +134,8 @@ p eval(Slimi.compile(source, format: :html))
 
 ## Extensions
 
+Rails and Tilt use `Slimi::Parser.options` as defaults. Explicit options replace whole values, including the entire `shortcut` map. Direct calls to `Slimi.compile` and `Slimi.parse` ignore these global settings.
+
 Pass options to `Slimi.compile` for each template.
 
 | Extension | Options |
@@ -170,6 +172,7 @@ The location, traversal and tree dump code adapts [Hamli v1.0.0](https://github.
 
 Parser diagnostics in `result.errors` and syntax errors from `Slimi.compile` use one-based lines and zero-based character columns. Slimi defines its own exceptions under `Slimi::Errors`.
 
+- `Slimi.compile` raises `Slimi::TemplateError` with the original diagnostic. Rails and Tilt raise `Slimi::Parser::SyntaxError` with the template filename.
 - `SlimSyntaxError` reports invalid syntax.
 - `CompileError` covers missing includes and disabled engines.
 - `RenderError` covers invalid attribute names and duplicate attributes.
