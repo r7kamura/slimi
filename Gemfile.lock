@@ -30,6 +30,7 @@ GEM
       uri (>= 0.13.1)
     ast (2.4.2)
     base64 (0.2.0)
+    benchmark (0.5.0)
     bigdecimal (3.1.8)
     builder (3.3.0)
     concurrent-ruby (1.3.3)
@@ -113,6 +114,7 @@ PLATFORMS
 
 DEPENDENCIES
   actionview
+  benchmark
   rake (~> 13.0)
   rspec
   rubocop
