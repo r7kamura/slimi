@@ -17,8 +17,9 @@ module Slimi
       return visit_splat_attributes(attributes) if attributes.any?(SplatNode)
 
       groups = attributes.group_by(&:name)
-      if collect_attributes?(groups)
-        @generator.collect_attributes(sort_attrs: @sort_attrs) do
+      expand = expand_attributes?(groups)
+      if expand || @options[:pretty] || @options.fetch(:attr_quote, '"') != '"'
+        @generator.collect_attributes(expand:, sort_attrs: @sort_attrs) do
           groups.each { |name, values| visit_attribute(name, values) }
         end
         return
@@ -41,9 +42,7 @@ module Slimi
 
     private
 
-    def collect_attributes?(groups)
-      return true if @options[:pretty] || @options.fetch(:attr_quote, '"') != '"'
-
+    def expand_attributes?(groups)
       %w[aria data].any? { |key| groups[key]&.first&.value.is_a?(RubyExpressionNode) }
     end
 

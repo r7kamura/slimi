@@ -285,9 +285,9 @@ module Slimi
       result
     end
 
-    def collect_attributes(sort_attrs:)
+    def collect_attributes(expand:, sort_attrs:)
       @collecting_attributes = true
-      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{collection_options})")
+      ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new(#{collection_options(expand:)})")
       yield
       append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
@@ -399,13 +399,14 @@ module Slimi
       @buffer_name = outer
     end
 
-    def attribute_options
-      arguments = "attr_quote: #{@attr_quote.dump}, html: #{@html}, use_html_safe: #{@use_html_safe}"
+    def attribute_options(html: @html)
+      arguments = "attr_quote: #{@attr_quote.dump}, html: #{html}, use_html_safe: #{@use_html_safe}"
       @merge_attrs.equal?(MERGE_ATTRS) ? arguments : "#{arguments}, merge_attrs: #{@merge_attrs.inspect}"
     end
 
-    def collection_options
-      @options[:hyphen_underscore_attrs] ? "#{attribute_options}, hyphen_underscore_attrs: true" : attribute_options
+    def collection_options(expand: true)
+      arguments = attribute_options(html: @html || (expand && @options[:xml]))
+      @options[:hyphen_underscore_attrs] ? "#{arguments}, hyphen_underscore_attrs: true" : arguments
     end
 
     def initial_buffer

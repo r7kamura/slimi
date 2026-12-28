@@ -27,6 +27,7 @@ module Slimi
     def call(source, sort_attrs: @options.fetch(:sort_attrs, true))
       raise ::ArgumentError, 'Expected template source' unless source.is_a?(::String)
 
+      @format = html_format
       result = Slimi.parse(source, **@options.slice(*PARSER_OPTIONS))
       raise TemplateError, result.errors.first unless result.success?
 
@@ -38,7 +39,7 @@ module Slimi
 
     def compile_document(document, source)
       @attributes = @control = @markup = nil
-      @generator = @generator_class.new(@options.merge(format: html_format, xml: @options[:format].to_s == 'xml'))
+      @generator = @generator_class.new(@options.merge(format: @format, xml: @options[:format] == :xml))
       @generator.generate(source) do
         initialize_dictionary if @options[:logic_less]
         visit_body(document.body)
@@ -47,7 +48,6 @@ module Slimi
 
     def html_format
       format = @options.fetch(:format, :xhtml)
-      format = format.to_sym if format.is_a?(::String)
       format = :html if %i[html4 html5].include?(format)
       format = :xhtml if format == :xml
       raise ::ArgumentError, "Invalid format #{format.inspect}" unless MarkupCompiler::DOCTYPES.key?(format)
@@ -142,8 +142,8 @@ module Slimi
     end
 
     def visit_tag_body(node, name = node.name)
-      if node.self_closing? || (node.body.all?(SlimCommentNode) && autoclose?(node.name))
-        @generator.text(html_format == :html ? '>' : ' />')
+      if node.self_closing? || (name && node.body.all?(SlimCommentNode) && autoclose?(name))
+        @generator.text(@format == :html ? '>' : ' />')
         return
       end
 
@@ -159,7 +159,7 @@ module Slimi
     end
 
     def autoclose?(name)
-      (@options[:format].to_s == 'xml' && !@options[:pretty]) || @options.fetch(:autoclose, VOID_ELEMENTS).include?(name)
+      (@options[:format] == :xml && !@options[:pretty]) || @options.fetch(:autoclose, VOID_ELEMENTS).include?(name)
     end
 
     def with_spaces(markers)
@@ -211,7 +211,7 @@ module Slimi
     end
 
     def markup
-      @markup ||= MarkupCompiler.new(@generator, @options, format: html_format, attributes:, expression: method(:expression_for), &method(:visit_body))
+      @markup ||= MarkupCompiler.new(@generator, @options, format: @format, attributes:, expression: method(:expression_for), &method(:visit_body))
     end
   end
 end

@@ -15,6 +15,32 @@ RSpec.describe Slimi::Engine do
       eval(described_class.new(options).call(template), binding)
     end
 
+    it 'only closes dynamic XML tags early for an explicit slash' do
+      expect(render('*{tag: "p"}', format: :xml)).to eq('<p></p>')
+      expect(render("*{tag: 'p'}\n  / skip", format: :xml)).to eq('<p></p>')
+      expect(render('*{tag: "p"} hi', format: :xml)).to eq('<p>hi</p>')
+      expect(render('*{tag: "p"} /', format: :xml)).to eq('<p />')
+    end
+
+    it 'ignores the implicit tag name when applying autoclose' do
+      expect(render('*{tag: "p"}', autoclose: ['div'])).to eq('<p></p>')
+    end
+
+    it 'omits values for true attributes expanded in XML' do
+      expect(render('div *{checked: true}', format: :xml)).to eq('<div checked />')
+      expect(render('*{tag: "p", checked: true}', format: :xml)).to eq('<p checked></p>')
+      expect(render('div data={a: true} checked=true', format: :xml)).to eq('<div checked data-a />')
+      expect(render('div aria={flag: true}', format: :xml)).to eq('<div aria-flag />')
+      expect(render('div checked=true', format: :xml)).to eq('<div checked="" />')
+      expect(render('div checked=true', format: :xml, pretty: true)).to eq('<div checked=""></div>')
+    end
+
+    it 'rejects invalid formats before parsing the template' do
+      expect { render('div/', format: 'xhtml') }.to raise_error(ArgumentError)
+      expect { render('div/ hi', format: :invalid) }.to raise_error(ArgumentError)
+      expect { render('div/ hi', format: :xml) }.to raise_error(Slimi::Parser::SyntaxError)
+    end
+
     it 'uses compact markup and double quotes by default' do
       expect(render(source)).to eq('<div><p class="title" title="a&#39;&quot;&amp;&lt;&gt;">Hi</p><span>ok</span></div>')
     end
