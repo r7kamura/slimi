@@ -35,7 +35,7 @@ module Slimi
       @attribute_name = if @delimiters.equal?(DELIMITERS)
                           ATTRIBUTE
                         else
-                          %r{[^\s"'<>/=#{::Regexp.escape(@delimiters.flatten.join)}]+}
+                          %r{[^\s"'<>/=#{::Regexp.escape(@delimiters.to_a.join)}]+}
                         end
       @shortcuts = shortcut || {}
       raise ::ArgumentError, 'empty marker' if splat_prefix.empty? || @shortcuts.key?('') || @delimiters.key?('')

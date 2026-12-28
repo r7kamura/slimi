@@ -40,7 +40,7 @@ module Slimi
             expand("#{name}-#{key}", child, escape)
           end
         else
-          store(name, value.equal?(true) ? true : value.to_s, escape)
+          store(name, value.equal?(true) || value.to_s, escape)
         end
       end
 
@@ -140,11 +140,11 @@ module Slimi
       end
 
       def rendered_code_value(escape, value)
-        value.equal?(true) ? true : escape_html(escape, value.to_s)
+        value.equal?(true) || escape_html(escape, value.to_s)
       end
 
       def rendered_hyphen_value(escape, value)
-        value.equal?(true) ? true : escape_html(escape, value)
+        value.equal?(true) || escape_html(escape, value)
       end
 
       def store(name, value)
@@ -162,7 +162,7 @@ module Slimi
       def render_attribute(name, value)
         return " #{name}" if @html && value.equal?(true)
 
-        %( #{name}=#{@attr_quote}#{value.equal?(true) ? '' : value}#{@attr_quote})
+        %( #{name}=#{@attr_quote}#{value unless value.equal?(true)}#{@attr_quote})
       end
 
       def escape_html(escape, value)

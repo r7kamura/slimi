@@ -85,7 +85,7 @@ module Slimi
       end
 
       @generator.ruby(node.ruby_source)
-      branches = node.body.reject { |child| child.is_a?(SlimCommentNode) }
+      branches = node.body.grep_v(SlimCommentNode)
       return visit_case_branches(nodes, index + 1) if branches.empty?
 
       following = visit_case_branches(branches, 0)

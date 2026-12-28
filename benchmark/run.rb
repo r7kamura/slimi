@@ -27,7 +27,7 @@ def measure(name, library, *options)
   data.fetch('results')
 end
 
-def report(name, results)
+def report_and_match?(name, results)
   html = results.transform_values { |result| result.fetch('html') }
   puts "#{name} HTML #{html.values.uniq.one? ? 'match' : 'DIFFERENCE'}"
   html.each { |engine, value| puts "#{engine} #{value.inspect}" }
@@ -48,6 +48,6 @@ engines = {
 }
 puts 'template phase engine median_us min_us max_us median_objects' unless ARGV.include?('--check')
 matches = engines.fetch(:slim).keys.map do |name|
-  report(name, engines.transform_values { |results| results.fetch(name) })
+  report_and_match?(name, engines.transform_values { |results| results.fetch(name) })
 end
 exit matches.all?

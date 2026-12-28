@@ -71,7 +71,7 @@ module Slimi
     end
 
     def visit_body(nodes)
-      nodes = nodes.reject { |node| node.is_a?(SlimCommentNode) }
+      nodes = nodes.grep_v(SlimCommentNode)
       index = 0
       while index < nodes.size
         node = nodes[index]

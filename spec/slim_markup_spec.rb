@@ -59,7 +59,7 @@ RSpec.describe 'Slim' do
 
   it 'renders Markdown before substituting escaped and raw expressions' do
     allow(Tilt).to receive(:[]).with(:markdown).and_return(Tilt::PlainTemplate)
-    source = %q(markdown: Hello #{name} #{{name}})
+    source = 'markdown: Hello #{name} #{{name}}'
     expect(slimi_template.new { source }.render(Object.new, name: '<a>')).to eq('Hello &lt;a&gt; <a>')
   end
 
@@ -71,7 +71,7 @@ RSpec.describe 'Slim' do
   it 'shares locals across nested Slim and text partials' do
     Dir.mktmpdir do |directory|
       File.write(File.join(directory, 'header.slim'), 'p: include greeting.txt')
-      File.write(File.join(directory, 'greeting.txt'), %q(Hello #{name}))
+      File.write(File.join(directory, 'greeting.txt'), 'Hello #{name}')
       template = slimi_template.new(include_dirs: [directory]) { 'include header' }
       expect(template.render(Object.new, name: '<a>')).to eq('<p>Hello &lt;a&gt;</p>')
     end

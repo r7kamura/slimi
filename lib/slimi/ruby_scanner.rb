@@ -26,7 +26,7 @@ module Slimi
         if character == stack.last
           stack.pop
         elsif ['"', "'"].include?(character)
-          return unless quoted(character)
+          return unless quoted?(character)
         elsif @delimiters.key?(character)
           stack << @delimiters.fetch(character)
         end
@@ -46,7 +46,7 @@ module Slimi
           depth -= 1
           return @scanner.pos if depth.zero?
         when '"', "'", '`'
-          return unless quoted(character)
+          return unless quoted?(character)
         end
       end
       nil
@@ -54,7 +54,7 @@ module Slimi
 
     private
 
-    def quoted(quote)
+    def quoted?(quote)
       until @scanner.eos?
         case @scanner.getch
         when quote then return true
