@@ -134,13 +134,6 @@ p eval(Slimi.compile(source, format: :html))
 
 ## Extensions
 
-Pass options such as `smart_text: true` to `Slimi.compile` for a single template. Loading any of the extensions below changes `Slimi::Engine` settings for the process.
+Pass [extension options](migration.md#configure-each-template) to `Slimi.compile`, `Slimi::Engine.new` or `Slimi::Template.new` for each template.
 
-| Require | Effect |
-| --- | --- |
-| `slimi/include` | Search for includes from the working directory. Set `include_dirs` to choose other directories. |
-| `slimi/logic_less` | Enable logic-less sections. |
-| `slimi/smart` | Enable smart text. |
-| `slimi/translator` | Enable translation with a previously loaded I18n, GetText or FastGettext backend. |
-
-For `markdown:` and `asciidoc:`, install the corresponding Tilt converters in your application. See the [comparison with Slim](slim_specification.md#compatibility-with-slim) for the tested scope.
+For `markdown:` and `asciidoc:`, add `gem "tilt"` and the corresponding converter to your Gemfile and run `bundle install`. See the [comparison with Slim](slim_specification.md#compatibility-with-slim) for the tested scope.

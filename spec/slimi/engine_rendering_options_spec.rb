@@ -12,28 +12,8 @@ RSpec.describe Slimi::Engine do
     expect(render(Slimi::Template, source, options.dup)).to eq(render(Slim::Template, source, options.dup))
   end
 
-  it 'applies global settings before scoped and individual overrides' do
-    source = "div\n  p.title z=1 a=2 Hi"
-    engines = [Slim::Engine, described_class]
-    engines.each { |engine| engine.set_options(pretty: true, sort_attrs: false) }
-    expect_matching_output(source)
-    Slim::Engine.with_options(attr_quote: "'", pretty: false) do
-      described_class.with_options(attr_quote: "'", pretty: false) do
-        expect_matching_output(source)
-        expect_matching_output(source, attr_quote: '"', pretty: true, sort_attrs: true)
-        expect(Thread.new { render(Slimi::Template, source) }.value).to eq(Thread.new { render(Slim::Template, source) }.value)
-      end
-    end
-    expect_matching_output(source)
-  ensure
-    engines.each { |engine| engine.set_options(pretty: false, sort_attrs: true) }
-  end
-
-  it 'restores nested settings after exceptions' do
-    described_class.with_options(attr_quote: "'") do
-      expect { described_class.with_options(attr_quote: '"') { raise 'stop' } }.to raise_error('stop')
-      expect(render(Slimi::Template, 'p.a')).to eq("<p class='a'></p>")
-    end
+  it 'keeps rendering settings local to a template' do
+    expect_matching_output('p.a', pretty: true, sort_attrs: false)
     expect_matching_output('p.a')
   end
 
@@ -46,7 +26,7 @@ RSpec.describe Slimi::Engine do
   end
 
   it 'rejects duplicate unmergeable attributes during preparation' do
-    expect { Slimi::Template.new { "p a='x' a='y'" } }.to raise_error(Temple::FilterError, 'Multiple a attributes specified')
+    expect { Slimi::Template.new { "p a='x' a='y'" } }.to raise_error(Slimi::Errors::MultipleAttributesError, 'Multiple a attributes specified')
   end
 
   [
@@ -61,10 +41,8 @@ RSpec.describe Slimi::Engine do
     ["p z=1 a=2 class=['', '<', ''] = '<b>'", { attr_quote: "'", sort_attrs: false }],
     ["p z=1 *{a: '<', class: ['', '&', '']} = '<b>'", { attr_quote: "'", sort_attrs: false }]
   ].each do |source, settings|
-    it "renders #{source.inspect} with scoped #{settings.inspect}" do
-      Slim::Engine.with_options(settings) do
-        described_class.with_options(settings) { expect_matching_output(source) }
-      end
+    it "renders #{source.inspect} with #{settings.inspect}" do
+      expect_matching_output(source, settings)
     end
   end
 end

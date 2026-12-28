@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'slimi/attribute_merger'
-
 module Slimi
   class AttributeCompiler
     def initialize(generator, options, sort_attrs:, expression:)
@@ -74,12 +72,12 @@ module Slimi
     end
 
     def merge_attributes(name, attributes, separator)
+      raise Errors::MultipleAttributesError, "Multiple #{name} attributes specified" unless separator
+
       if (values = static_values(attributes))
-        @generator.literal_attribute(name, AttributeMerger.new(@merge_attrs).call(name, values), escape: false)
+        @generator.literal_attribute(name, values.join(separator), escape: false)
         return
       end
-
-      raise ::Temple::FilterError, "Multiple #{name} attributes specified" unless separator
 
       expressions = attributes.map { |attribute| merged_expression(attribute, separator) }
       @generator.dynamic_attribute(name, "[#{expressions.join(', ')}].reject(&:empty?).join(#{separator.dump})", escape: false)

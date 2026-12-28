@@ -3,6 +3,10 @@
 module Slimi
   # Render Slim template in response to requests from Rails.
   class RailsTemplateHandler
+    def initialize(**options)
+      @options = options
+    end
+
     def supports_streaming?
       true
     end
@@ -12,6 +16,7 @@ module Slimi
     # @return [String]
     def call(template, source = nil)
       Renderer.new(
+        options: @options,
         source:,
         template:
       ).call
@@ -22,9 +27,11 @@ module Slimi
       # @param [String] source
       # @param [ActionView::Template] template
       def initialize(
+        options:,
         source:,
         template:
       )
+        @options = options
         @source = source
         @template = template
       end
@@ -43,7 +50,7 @@ module Slimi
 
       # @return [Hash{Symbol => Object}]
       def engine_options
-        engine_default_options.merge(engine_amble_options)
+        @options.merge(engine_default_options, engine_amble_options)
       end
 
       # @return [Hash{Symbol => Object}]

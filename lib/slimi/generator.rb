@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'cgi/escape'
-require 'temple'
 require 'slimi/pretty_printer'
 
 module Slimi
@@ -57,9 +56,14 @@ module Slimi
     end
 
     def self.escape(value, use_html_safe)
-      return ::Temple::Utils.escape_html_safe(value) if use_html_safe
+      text = value.to_s
+      return text if use_html_safe && (html_safe?(text) || html_safe?(value))
 
-      ::CGI.escapeHTML(value.to_s)
+      ::CGI.escapeHTML(text)
+    end
+
+    def self.html_safe?(value)
+      value.respond_to?(:html_safe?) && value.html_safe?
     end
 
     def self.attribute(name, value, attr_quote: '"', escape: true, html: false, merge_attrs: MERGE_ATTRS, use_html_safe: false)

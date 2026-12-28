@@ -6,8 +6,10 @@ source 'https://rubygems.org'
 gemspec
 
 gem 'actionview'
+gem 'benchmark'
 gem 'rake', '~> 13.0'
 gem 'rspec'
 gem 'rubocop'
 gem 'rubocop-rspec'
 gem 'slim', '5.2.2'
+gem 'tilt'

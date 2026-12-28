@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'slimi/embedded_renderer'
-require 'temple'
 
 module Slimi
   class MarkupCompiler
@@ -114,12 +113,11 @@ module Slimi
 
     def ensure_engine_enabled(node)
       name = node.name.to_sym
-      settings = Embedded.settings(@options)
-      enabled = engine_list(settings[:enable_engines])
-      disabled = engine_list(settings[:disable_engines])
+      enabled = engine_list(@options[:enable_engines])
+      disabled = engine_list(@options[:disable_engines])
       return if (!enabled || enabled.include?(name)) && (!disabled || !disabled.include?(name))
 
-      raise ::Temple::FilterError, "Embedded engine #{name} is disabled"
+      raise Errors::CompileError, "Embedded engine #{name} is disabled"
     end
 
     def engine_list(list)
@@ -163,7 +161,7 @@ module Slimi
     end
 
     def visit_embedded_ruby(node)
-      raise ::Temple::FilterError, 'Embedded code is forbidden in logic less mode' if @options[:logic_less]
+      raise Errors::CompileError, 'Embedded code is forbidden in logic less mode' if @options[:logic_less]
 
       source = normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))
       return if source.empty?

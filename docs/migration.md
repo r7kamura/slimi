@@ -32,8 +32,9 @@ Read diagnostics before accessing the document. Both diagnostics and engine synt
 When switching from Slim, update rescue clauses to use Slimi's classes. Loading Slimi alone leaves `::Slim` undefined.
 
 - Rescue `Slimi::Errors::SlimSyntaxError` for syntax errors raised by the engine, including `Slimi::Parser::SyntaxError`.
+- Rescue `Slimi::Errors::CompileError` for invalid control flow, disabled embedded engines and missing includes.
 - Rescue `Slimi::Errors::RenderError` for rendering errors such as `Slimi::InvalidAttributeNameError` and `Slimi::Errors::MultipleAttributesError`.
-- Rescue `Slimi::Errors::BaseError` for both groups. It inherits from `StandardError`. Exceptions from application code can still propagate separately.
+- Rescue `Slimi::Errors::BaseError` for these groups. It inherits from `StandardError`. Exceptions from application code can still propagate separately.
 
 ```ruby
 require 'slimi'
@@ -48,8 +49,56 @@ end
 [1, 0, "Unknown line indicator"]
 ```
 
+## Replace the command line and ERB conversion
+
+The `slimi` executable, `Slimi::Cli` and `Slimi::Command` have been removed. Use the Ruby API with trusted templates.
+
+```ruby
+require 'slimi'
+
+source = STDIN.read
+result = Slimi.parse(source)
+abort result.errors.first.message unless result.success?
+ruby = Slimi.compile(source, file: 'input.slim')
+print eval(ruby, binding, 'input.slim')
+```
+
+Write `ruby` to a file for compiled output. Slimi no longer generates ERB. If you need ERB files, use the slim gem separately with `require 'slim/erb_converter'` and `Slim::ERBConverter.new.call(source)`. Recompile cached templates before removing Temple.
+
+## Configure each template
+
+Replace Temple class and thread options (`set_options`, `with_options` and `thread_options`) and extension requires with explicit options. Pass embedded engine options directly, for example `Slimi.compile(source, disable_engines: [:javascript])`.
+
+| Former require | Options |
+| --- | --- |
+| `slimi/include` | `include_dirs: [Dir.pwd, '.']` |
+| `slimi/logic_less` | `logic_less: true` |
+| `slimi/smart` | `smart_text: true` |
+| `slimi/translator` | `tr: true, tr_fn: '::Slimi::Translator.i18n_text'` |
+
+Load your translation backend first. Keep `require 'slimi/translator'` for the I18n helpers only. For GetText or FastGettext use `tr_fn: '::GetText._'` or `tr_fn: '::FastGettext::Translation._'` with `tr: true`.
+
+```ruby
+require 'slimi'
+
+options = { smart_text: true }
+Slimi.compile('p <&', **options)
+Slimi::Engine.new(options).call('p <&')
+Slimi::RailsTemplateHandler.new(**options)
+```
+
+Rails registers a default handler automatically. To customize it, register your instance with `ActionView::Template.register_template_handler(:slim, handler)` after the default registration.
+
+For Tilt, add `gem 'tilt'` to your Gemfile and run `bundle install`. The adapter registers both .slim and .slimi.
+
+```ruby
+require 'slimi/tilt'
+
+Slimi::Template.new(smart_text: true) { 'p = name' }.render(Object.new, name: 'A&B')
+```
+
 ## Check consumers
 
-1. Update scripts that read `slimi parse`. It pretty-prints Ruby objects and the output can change. Use the Ruby API for structured input to other tools.
+1. Replace scripts that read `slimi parse` with `Slimi.parse(source).document` after checking for diagnostics.
 2. Check the dependency constraints of lint plugins before updating the lockfile. Compare extracted Ruby ranges on templates with interpolation and multibyte text.
 3. Pass a symbol such as `format: :xml`. String formats raise `ArgumentError`. Keep `Slimi::Engine.new(options).call(source)` for Ruby generation. Compare rendered HTML for your own templates, including escaping and whitespace. See the [Tilt and Rails examples](../README.md#tilt) and [known differences from Slim](slim_specification.md#known-differences).

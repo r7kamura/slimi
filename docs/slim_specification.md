@@ -20,10 +20,10 @@ The [v1 candidate](https://github.com/r7kamura/slimi/tree/e69018a248bfb2cca31693
 | [Regression cases](../spec/support/compare_slim.rb) | 35 | 16 | |
 | Option combinations | 40 | 2 | |
 
-The 533 cases include the following integrations and extensions. A second pass with explicit settings covered 412 upstream cases and all 93 regression and option cases. The two passes overlap.
+These historical results predate the removal of the CLI, ERB conversion and global engine settings. The 533 cases include the following integrations and extensions. A second pass with explicit settings covered 412 upstream cases and all 93 regression and option cases. The two passes overlap.
 
 - Include (2), logic-less mode (22), smart text (11) and translation (4) were exercised with their extensions loaded. See [extension setup](slim_guide.md#extensions).
-- The embedded tests covered Markdown interpolation and AsciiDoc with converters installed. Missing converters can still raise `Temple::FilterError`.
+- The embedded tests covered Markdown interpolation and AsciiDoc with converters installed. Slimi now reports an unavailable Tilt engine with `Slimi::Errors::CompileError`.
 - Tilt registration and ten Sinatra cases used the `.slim` extension. The Sinatra comparison registered the Slimi adapter.
 - All 15 Rails cases matched, including `thread_options`. A separate streaming check matched the body and all seven chunks.
 

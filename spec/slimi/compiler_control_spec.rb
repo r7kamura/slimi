@@ -82,17 +82,17 @@ RSpec.describe Slimi::Compiler do
       end
     end
 
-    ["- if true\n  p hi\n- end", '#alpha id="beta"'].each do |source|
+    { "- if true\n  p hi\n- end" => Slimi::Errors::CompileError, '#alpha id="beta"' => Slimi::Errors::MultipleAttributesError }.each do |source, error|
       it "rejects #{source.inspect} before rendering" do
         expect { Slim::Template.new { source } }.to raise_error(Temple::FilterError)
-        expect { Slimi::Template.new { source } }.to raise_error(Temple::FilterError)
+        expect { Slimi::Template.new { source } }.to raise_error(error)
       end
     end
 
     it 'rejects a nested branch in a case output' do
       source = "= case 1\n  - when 1\n    | yes"
       expect { Slim::Template.new { source } }.to raise_error(Temple::InvalidExpression)
-      expect { Slimi::Template.new { source } }.to raise_error(Temple::InvalidExpression)
+      expect { Slimi::Template.new { source } }.to raise_error(Slimi::Errors::CompileError)
     end
   end
 end
