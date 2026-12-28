@@ -125,7 +125,6 @@ module Slimi
         else
           @generator.raw(expression)
         end
-        yield if block_given?
       end
 
       def output_expression(node)

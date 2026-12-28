@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require 'cgi/escape'
+require 'slimi/generator/pretty'
 
 module Slimi
   class Generator
     class Attributes
-      def initialize(html: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, use_html_safe: false)
+        @attr_quote = attr_quote
         @html = html
         @use_html_safe = use_html_safe
         @attributes = {}
@@ -34,7 +36,7 @@ module Slimi
       end
 
       def store(name, value, escape)
-        rendered = Generator.attribute(name, value, escape:, html: @html, use_html_safe: @use_html_safe)
+        rendered = Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html, use_html_safe: @use_html_safe)
         return if rendered.empty?
 
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
@@ -50,7 +52,7 @@ module Slimi
       ::CGI.escapeHTML(value.to_s)
     end
 
-    def self.attribute(name, value, escape: true, html: false, use_html_safe: false)
+    def self.attribute(name, value, attr_quote: '"', escape: true, html: false, use_html_safe: false)
       if name == 'class'
         value = value.to_s
         return '' if value.empty?
@@ -60,7 +62,7 @@ module Slimi
 
         value = '' if value.equal?(true)
       end
-      %( #{name}="#{escape ? escape(value, use_html_safe) : value}")
+      %( #{name}=#{attr_quote}#{escape ? escape(value, use_html_safe) : value}#{attr_quote})
     end
 
     def self.class_names(values)
@@ -73,7 +75,8 @@ module Slimi
       HYPHEN_NAMES = %w[aria data].freeze
       INVALID_ATTRIBUTE_NAME_REGEXP = %r{[\s\0"'>/=]}
 
-      def initialize(html: false, use_html_safe: false)
+      def initialize(attr_quote: '"', html: false, use_html_safe: false)
+        @attr_quote = attr_quote
         @html = html
         @use_html_safe = use_html_safe
         @attributes = {}
@@ -148,7 +151,7 @@ module Slimi
       def render_attribute(name, value)
         return " #{name}" if @html && value.equal?(true)
 
-        %( #{name}="#{value.equal?(true) ? '' : value}")
+        %( #{name}=#{@attr_quote}#{value.equal?(true) ? '' : value}#{@attr_quote})
       end
 
       def escape_html(escape, value)
@@ -158,6 +161,8 @@ module Slimi
 
     def initialize(options = {})
       @options = options
+      @attr_quote = options.fetch(:attr_quote, '"').to_s
+      @pretty = Pretty.new(options) if options[:pretty]
       @html = options[:format] == :html
       @use_html_safe = options.fetch(:use_html_safe, false) == true
       @source = +''
@@ -220,7 +225,27 @@ module Slimi
       @pending_text << value
     end
 
+    def before_tag(name)
+      text(@pretty.tag(name)) if @pretty
+    end
+
+    def enter_tag(name)
+      @pretty&.enter(name)
+    end
+
+    def leave_tag(name, empty: false)
+      return unless @pretty
+
+      indent = @pretty.leave(name)
+      text(indent) unless empty
+    end
+
+    def content(value)
+      text(@pretty ? @pretty.text(value) : value)
+    end
+
     def escaped(expression)
+      expression = @pretty.expression(expression) if @pretty
       if @use_html_safe
         append("::Slimi::Generator.escape((#{expression}\n), true)")
       else
@@ -251,7 +276,7 @@ module Slimi
     def literal_attribute(name, value, escape: true)
       return dynamic_attribute(name, value.inspect, escape:) if @collecting_attributes
 
-      text(Generator.attribute(name, value, escape:, html: @html))
+      text(Generator.attribute(name, value, attr_quote: @attr_quote, escape:, html: @html))
     end
 
     def string_expression(expression, escape)
@@ -305,6 +330,7 @@ module Slimi
     end
 
     def raw(expression)
+      expression = @pretty.expression(expression) if @pretty
       append("(#{expression}\n).to_s")
     end
 
@@ -352,7 +378,7 @@ module Slimi
     end
 
     def attribute_options
-      "html: #{@html}, use_html_safe: #{@use_html_safe}"
+      "attr_quote: #{@attr_quote.dump}, html: #{@html}, use_html_safe: #{@use_html_safe}"
     end
 
     def initial_buffer

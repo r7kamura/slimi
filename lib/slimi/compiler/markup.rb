@@ -49,6 +49,7 @@ module Slimi
       end
 
       def visit_doctype(node)
+        @generator.before_tag('doctype')
         @generator.text(doctype_declaration(node.type.to_s, html_format))
       end
 
@@ -62,7 +63,8 @@ module Slimi
         raise ::ArgumentError, 'Invalid xml directive in html mode' if format == :html
 
         encoding = type[/\Axml\s+(.+)\z/, 1] || 'utf-8'
-        %(<?xml version="1.0" encoding="#{encoding}" ?>)
+        quote = @options.fetch(:attr_quote, '"')
+        "<?xml version=#{quote}1.0#{quote} encoding=#{quote}#{encoding}#{quote} ?>"
       end
 
       def html_format
@@ -76,6 +78,7 @@ module Slimi
       end
 
       def visit_html_comment(node)
+        @generator.before_tag('comment')
         if node.condition
           visit_conditional_comment(node)
         else
@@ -127,13 +130,16 @@ module Slimi
 
       def visit_wrapped_embedded(node)
         tag = EMBEDDED_WRAPPERS.fetch(node.name)
+        @generator.before_tag(tag)
         @generator.text("<#{tag}")
         visit_attributes(node.attributes)
         @generator.text('>')
+        @generator.enter_tag(tag)
         wrapper = javascript_wrapper if node.name == 'javascript'
-        @generator.text(wrapper.first) if wrapper
+        @generator.content(wrapper.first) if wrapper
         visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node))
-        @generator.text(wrapper.last) if wrapper
+        @generator.content(wrapper.last) if wrapper
+        @generator.leave_tag(tag)
         @generator.text("</#{tag}>")
       end
 
@@ -158,7 +164,7 @@ module Slimi
       def visit_markdown(node)
         unsupported(node, 'markdown interpolation') if interpolation_nodes(node.body.first).any?
 
-        @generator.text(markdown_html(normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))))
+        @generator.content(markdown_html(normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))))
       end
 
       def markdown_html(text)
@@ -189,7 +195,7 @@ module Slimi
             index += 1
           else
             fragment = remainder[/\A(?:\\#\{|\\.|[^#\\]|#(?!\{))+/m] || remainder.byteslice(0, 1)
-            @generator.text(fragment.gsub('\#{', '#{'))
+            @generator.content(fragment.gsub('\#{', '#{'))
             remainder = remainder.byteslice(fragment.bytesize, remainder.bytesize)
           end
         end
