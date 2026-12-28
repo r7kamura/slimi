@@ -39,6 +39,8 @@ GEM
     i18n (1.14.5)
       concurrent-ruby (~> 1.0)
     json (2.7.2)
+    kramdown (2.6.1)
+      rexml (>= 3.4.4)
     language_server-protocol (3.17.0.3)
     lint_roller (1.1.0)
     logger (1.7.0)
@@ -66,6 +68,7 @@ GEM
     rainbow (3.1.1)
     rake (13.2.1)
     regexp_parser (2.14.0)
+    rexml (3.5.3)
     rspec (3.13.0)
       rspec-core (~> 3.13.0)
       rspec-expectations (~> 3.13.0)
@@ -115,6 +118,7 @@ PLATFORMS
 DEPENDENCIES
   actionview
   benchmark-ips
+  kramdown (= 2.6.1)
   rake (~> 13.0)
   rspec
   rubocop

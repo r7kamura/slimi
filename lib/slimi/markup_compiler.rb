@@ -178,17 +178,33 @@ module Slimi
 
     def visit_verbatim_text(node, inline:)
       expressions = []
-      marker = interpolation_marker(node.content_location.slice)
+      marker = interpolation_marker(node.content_location.slice, converted: block_given?) if node.is_a?(InterpolatedTextNode)
       text = verbatim_text(node, marker, expressions)
       text = normalize_content(text, inline:).gsub('\#{', '#{')
       text = yield text if block_given?
-      text.split(/#{marker}(\d+)%/).each_slice(2) do |fragment, index|
+      verbatim_fragments(text, marker, expressions.size).each_slice(2) do |fragment, index|
         @generator.content(fragment) if block_given? || !fragment.empty?
         emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
       end
     end
 
-    def interpolation_marker(text)
+    def verbatim_fragments(text, marker, count)
+      return [text] if count.zero?
+
+      fragments = text.split(/#{marker}(\d+)%/)
+      numbers = fragments.each_slice(2).filter_map { |_, number| number }
+      return fragments if numbers == (1..count).map(&:to_s)
+
+      raise Errors::CompileError, 'Embedded converter did not preserve interpolation markers'
+    end
+
+    def interpolation_marker(text, converted:)
+      if converted
+        require 'digest/sha2'
+
+        return "slimi#{::Digest::SHA256.hexdigest(text)}x"
+      end
+
       index = 0
       index += 1 while text.include?("%slimi#{index}%")
       "%slimi#{index}%"

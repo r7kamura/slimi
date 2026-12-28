@@ -89,6 +89,36 @@ RSpec.describe 'Slim' do
     expect(slimi_template.new { source }.render(Object.new, name: '<a>')).to eq('Hello &lt;a&gt; <a>')
   end
 
+  it 'preserves a marker decoded by Markdown and evaluates the expression once' do
+    items = %w[A B]
+    template = slimi_template.new { 'markdown: %slimi0&#37;1% #{items.shift}' }
+    expect(template.render(Object.new, items: items)).to eq("<p>%slimi0%1% A</p>\n")
+    expect(items).to eq(%w[B])
+  end
+
+  it 'preserves markers decoded by Markdown without interpolation' do
+    expect(slimi_template.new { 'markdown: %slimi0&#37;1%' }.render).to eq("<p>%slimi0%1%</p>\n")
+  end
+
+  it 'keeps decoded duplicate and out-of-range numbers alongside escaped and raw expressions' do
+    items = %w[<a> <b> C]
+    template = slimi_template.new { 'markdown: #{items.shift} %slimi0&#37;1% %slimi0&#37;9% #{{items.shift}}' }
+    expect(template.render(Object.new, items: items)).to eq("<p>&lt;a&gt; %slimi0%1% %slimi0%9% <b></p>\n")
+    expect(items).to eq(%w[C])
+  end
+
+  [%w[1 1], %w[1 3], %w[2 1], %w[1], []].each do |numbers|
+    it "rejects converted interpolation numbers #{numbers.inspect} before rendering" do
+      renderer = instance_double(Slimi::EmbeddedRenderer)
+      allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
+      allow(renderer).to receive(:render) do |text|
+        marker = text.split.first.delete_suffix('1%')
+        numbers.map { |number| "#{marker}#{number}%" }.join
+      end
+      expect { Slimi.compile('markdown: #{first} #{second}') }.to raise_error(Slimi::Errors::CompileError, /interpolation/)
+    end
+  end
+
   it 'wraps CoffeeScript output with the supplied attributes' do
     allow(Tilt).to receive(:[]).with(:coffee).and_return(Tilt::PlainTemplate)
     expect(slimi_template.new { "coffee[type='module']: x" }.render).to eq('<script type="module">x</script>')
