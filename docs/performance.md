@@ -167,7 +167,7 @@ whitespace           off   1.26×  ███████████████
 
 Temple used Ripper for Ruby expressions. The benchmark bundle does not include the Prism gem, so Temple issues a warning when it tries to load Prism on Ruby 4.1.
 
-The [raw results](../benchmark/performance.tsv) contain 720 rows, including a comparison with an earlier Slimi revision. The [runner](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/run.rb) started a fresh process for each engine in this order.
+The [runner](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/run.rb) started a fresh process for each engine in this order.
 
 - `slim` was Slim 5.2.2.
 - `baseline` was Slimi at [50b82e9](https://github.com/r7kamura/slimi/tree/50b82e92815c9f44f26e60c6c6c99d4ff70744ef).
@@ -177,7 +177,7 @@ All three engines produced byte-identical HTML for every template with YJIT off 
 
 For each template and operation, the [benchmark](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/measure.rb) ran one warm-up batch and five timed batches per process. Each batch included 500 parses, 100 compilations or 50,000 renders. Timing used a monotonic clock with GC enabled and included loop and call overhead.
 
-Each row records the median time per call across the five timed batches in microseconds (`median_us`), the minimum and maximum times and the median number of objects allocated per call. For each engine, template, operation and YJIT setting, we divided 1,000,000 by the median of the five runs' `median_us` values to get operations per second. Ratios use unrounded rates.
+For each run, we took the median time per call across the five timed batches. We converted the median of the five runs to operations per second. Ratios use unrounded rates.
 
 The smallest lead over Slim was 1.06× for [control flow](../benchmark/templates/control_flow.slim) rendering with YJIT enabled. The timing ranges overlap, so the order can vary between runs.
 
