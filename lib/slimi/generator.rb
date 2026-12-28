@@ -214,6 +214,10 @@ module Slimi
       @source
     end
 
+    def dictionary_name
+      "#{@prefix}dictionary"
+    end
+
     def generate_body
       @initialize_buffer = true
       yield

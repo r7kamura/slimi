@@ -13,6 +13,13 @@ module Slimi
         node = nodes[index]
         @generator.source_location = node.content_location
         source = node.ruby_source
+        if @options[:logic_less]
+          name = source.sub(/\A!\s*/, '')
+          @generator.ruby("#{@dictionary}.section(#{name.to_sym.inspect}, #{name != source}) do")
+          visit_body(node.body)
+          @generator.ruby('end')
+          return index + 1
+        end
         unsupported(node, 'control statement') if CONTINUATION.match?(source)
 
         case source
@@ -150,7 +157,7 @@ module Slimi
 
       def visit_output(nodes, index)
         node = nodes[index]
-        return visit_control(nodes, index) if direct_conditional?(node)
+        return visit_control(nodes, index) if !@options[:logic_less] && direct_conditional?(node)
 
         @generator.source_location = node.content_location
         expression = output_expression(node)
@@ -164,6 +171,11 @@ module Slimi
 
       def output_expression(node)
         source = node.ruby_source
+        if @options[:logic_less]
+          return expression_for(node) if visible_nodes(node.body).empty?
+
+          source = "#{@dictionary}.invoke(#{source.to_sym.inspect}) do"
+        end
         unless CONDITIONAL.match?(source) || BLOCK_END.match?(source)
           return source if visible_nodes(node.body).empty?
 

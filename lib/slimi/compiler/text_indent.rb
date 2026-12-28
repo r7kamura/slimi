@@ -7,6 +7,7 @@ module Slimi
         @tabsize = [tabsize, 1].max
         @prefix = markers.empty? ? '' : node.content_location.slice[/\A[<>]+ ?/]
         @indent = node.content_location.start_character_column + @prefix.count(' ')
+        @indent = ::Float::INFINITY if node.operator == ''
         @indent = nil if node.content_location.slice.delete_prefix(@prefix).start_with?("\r", "\n")
       end
 

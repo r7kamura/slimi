@@ -2,6 +2,7 @@
 
 require 'erb'
 require 'slim'
+require 'slim/erb_converter'
 
 RSpec.describe Slimi::ErbConverter do
   describe '#call' do
@@ -41,7 +42,9 @@ RSpec.describe Slimi::ErbConverter do
     end
 
     it 'converts Slim into ERB' do
-      expect(ERB.new(subject).result).to eq(Slim::Template.new { slim }.render)
+      expected = Slim::ERBConverter.new.call(slim)
+      expect(subject).to eq(expected)
+      expect(ERB.new(subject).result).to eq(ERB.new(expected).result)
     end
 
     context 'with a helper that returns the block content' do
@@ -76,8 +79,8 @@ RSpec.describe Slimi::ErbConverter do
 
     it 'escapes dynamic output and preserves literal ERB delimiters' do
       erb = described_class.new.call("p= value\n| <% literal %>")
-      expect(erb).to eq("<p><%= ::CGI.escapeHTML((value\n).to_s) %></p><%% literal %>")
-      expect(ERB.new(erb).result_with_hash(value: '<')).to eq('<p>&lt;</p><% literal %>')
+      expect(erb).to eq("<p><%= ::Temple::Utils.escape_html((value)) %>\n</p><%% literal %>\n")
+      expect(ERB.new(erb).result_with_hash(value: '<')).to eq("<p>&lt;\n</p><% literal %>\n")
     end
   end
 end

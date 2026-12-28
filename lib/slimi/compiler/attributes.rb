@@ -35,7 +35,7 @@ module Slimi
 
       def visit_splat_attribute(attribute)
         case attribute
-        when SplatNode then @generator.splat_attributes(attribute.ruby_source)
+        when SplatNode then @generator.splat_attributes(expression_for(attribute))
         when ShorthandAttributeNode then @generator.splat_static_attribute(attribute.name, attribute.value)
         when AttributeNode then visit_splat_regular_attribute(attribute)
         else unsupported(attribute, attribute.class.name)
@@ -47,7 +47,7 @@ module Slimi
         case value
         when InterpolatedStringNode then @generator.splat_interpolated_attribute(attribute.name, string_expression(attribute))
         when StringNode then @generator.splat_static_attribute(attribute.name, attribute_text(value), escape: attribute.escape?)
-        when RubyExpressionNode then @generator.splat_code_attribute(attribute.name, attribute.escape?, value.ruby_source)
+        when RubyExpressionNode then @generator.splat_code_attribute(attribute.name, attribute.escape?, expression_for(value))
         else @generator.splat_code_attribute(attribute.name, false, 'true')
         end
       end
@@ -82,7 +82,7 @@ module Slimi
 
         case attribute.value
         when StringNode then string_expression(attribute)
-        when RubyExpressionNode then @generator.class_expression(attribute.value.ruby_source, attribute.escape?)
+        when RubyExpressionNode then @generator.class_expression(expression_for(attribute.value), attribute.escape?)
         else "''"
         end
       end
@@ -92,7 +92,7 @@ module Slimi
         case value
         when InterpolatedStringNode then @generator.dynamic_attribute(name, string_expression(attribute), escape: false)
         when StringNode then @generator.literal_attribute(name, attribute_text(value), escape: attribute.escape?)
-        when RubyExpressionNode then @generator.dynamic_attribute(name, value.ruby_source, escape: attribute.escape?)
+        when RubyExpressionNode then @generator.dynamic_attribute(name, expression_for(value), escape: attribute.escape?)
         else @generator.literal_attribute(name, true)
         end
       end
@@ -102,7 +102,7 @@ module Slimi
         parts = value.is_a?(InterpolatedStringNode) ? value.body : [value]
         parts.map do |part|
           if part.is_a?(InterpolationNode)
-            @generator.string_expression(part.ruby_source, part.escape?)
+            @generator.string_expression(expression_for(part), part.escape?)
           else
             @generator.escaped_static_value(attribute_text(part), attribute.escape?).dump
           end

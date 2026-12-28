@@ -57,4 +57,4 @@ module Slimi
   end
 end
 
-Tilt.register(Slimi::Template, 'slimi')
+Tilt.register(Slimi::Template, 'slimi', 'slim')

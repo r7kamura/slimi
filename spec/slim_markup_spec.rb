@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'slim'
+require 'tmpdir'
 
 RSpec.describe 'Slim' do
   slimi_template = Slimi::Template
@@ -44,22 +45,31 @@ RSpec.describe 'Slim' do
 
   it 'raises instead of dropping a disabled JavaScript engine' do
     source = "javascript:\n  a\n"
-    expect { Slimi::Engine.new(disable_engines: [:javascript]).call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /javascript is disabled/)
+    expect { Slimi::Engine.new(disable_engines: [:javascript]).call(source) }.to raise_error(Temple::FilterError, /javascript is disabled/)
   end
 
   it 'raises instead of dropping an unknown doctype' do
     expect { Slimi::Engine.new.call("doctype unknown\n") }.to raise_error(ArgumentError, /Invalid doctype unknown/)
   end
 
-  it 'raises instead of dropping Markdown interpolation' do
-    source = "markdown:\n  \#{name}\n"
-    expect { Slimi::Engine.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError, /markdown interpolation/)
+  it 'renders Markdown before substituting escaped and raw expressions' do
+    allow(Tilt).to receive(:[]).with(:markdown).and_return(Tilt::PlainTemplate)
+    source = %q(markdown: Hello #{name} #{{name}})
+    expect(slimi_template.new { source }.render(Object.new, name: '<a>')).to eq('Hello &lt;a&gt; <a>')
   end
 
-  it 'raises a parse error for an embedded engine that is not implemented' do
-    result = Slimi.parse("coffee:\n  a\n")
-    expect(result).not_to be_success
-    expect(result.errors.first.message).to include('Unknown line indicator')
+  it 'wraps CoffeeScript output with the supplied attributes' do
+    allow(Tilt).to receive(:[]).with(:coffee).and_return(Tilt::PlainTemplate)
+    expect(slimi_template.new { "coffee[type='module']: x" }.render).to eq('<script type="module">x</script>')
+  end
+
+  it 'shares locals across nested Slim and text partials' do
+    Dir.mktmpdir do |directory|
+      File.write(File.join(directory, 'header.slim'), 'p: include greeting.txt')
+      File.write(File.join(directory, 'greeting.txt'), %q(Hello #{name}))
+      template = slimi_template.new(include_dirs: [directory]) { 'include header' }
+      expect(template.render(Object.new, name: '<a>')).to eq('<p>Hello &lt;a&gt;</p>')
+    end
   end
 
   it 'records the Slim one-line Ruby colon difference' do

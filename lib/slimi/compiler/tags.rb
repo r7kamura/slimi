@@ -2,6 +2,7 @@
 
 require 'slimi/compiler/attributes'
 require 'slimi/compiler/text_indent'
+require 'slimi/translation'
 
 module Slimi
   class Compiler
@@ -11,6 +12,8 @@ module Slimi
       private
 
       def visit_tag(node)
+        return visit_body(Partial.new(@options).parse(node)) if node.name == 'include' && @options[:include_dirs]
+
         with_spaces(whitespace_markers(node) + whitespace_markers(inline_output(node))) { render_tag(node) }
       end
 
@@ -82,13 +85,17 @@ module Slimi
       def render_text(node, markers)
         indent = TextIndent.new(node, markers, @options.fetch(:tabsize, 4))
         parts = node.is_a?(InterpolatedTextNode) ? node.body : [node]
+        translation = Translation.new(@options, @generator) if @options[:tr]
         parts.each do |part|
           if part.is_a?(InterpolationNode)
-            visit(part)
+            translation ? translation.interpolate(expression_for(part), part.escape?) : visit(part)
           else
-            @generator.content(unescape_interpolation(indent.normalize(part.content_location.slice)))
+            text = unescape_interpolation(indent.normalize(part.content_location.slice))
+            text = @smart_text.escape(node, text) if @smart_text
+            translation ? translation.text(text) : @generator.content(text)
           end
         end
+        translation&.emit
       end
     end
   end

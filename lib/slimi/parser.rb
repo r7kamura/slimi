@@ -4,7 +4,8 @@ module Slimi
   class Parser
     DELIMITERS = { '(' => ')', '[' => ']', '{' => '}' }.freeze
     OPENING = /[({\[]/
-    HEADER_PATTERN = ->(opening) { /(ruby|javascript|css|markdown)(?=(?:[ \t]|#{opening.source})[^\r\n]*:)/ }
+    EMBEDDED_NAMES = /asciidoc|coffee|css|javascript|markdown|rdoc|ruby|sass|scss|textile/
+    HEADER_PATTERN = ->(opening) { /(#{EMBEDDED_NAMES})(?=(?:[ \t]|#{opening.source})[^\r\n]*:)/ }
     EMBEDDED_ATTRIBUTE_HEADER = HEADER_PATTERN.call(OPENING)
     private_constant :OPENING, :HEADER_PATTERN, :EMBEDDED_ATTRIBUTE_HEADER
     SHORTCUTS = { '#' => { attr: 'id' }.freeze, '.' => { attr: 'class' }.freeze }.freeze
@@ -12,7 +13,9 @@ module Slimi
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
     ATTRIBUTE = %r{[^\s"'<>/=()\[\]{}]+}
 
-    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', filename: nil, file: nil)
+    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', smart_text: false, implicit_text: true, filename: nil, file: nil)
+      @smart_text = smart_text
+      @implicit_text = smart_text && implicit_text
       @source = Source.new(text)
       @scanner = Scanner.new(@source.text)
       @ruby = RubyScanner.new(@scanner, code_attr_delims || {})
@@ -30,6 +33,13 @@ module Slimi
 
       @splat = splat_prefix == '*' ? SPLAT : /#{::Regexp.escape(splat_prefix)}(?=\S)/
       @marker = @shortcuts.equal?(SHORTCUTS) ? /[.#]/ : ::Regexp.union(@shortcuts.keys.sort_by { |key| -key.size })
+    end
+
+    def parse_text
+      catch(:syntax_error) do
+        node = text_node(@source.location)
+        ParseResult.new(document: Document.new(@source.location, [node]), errors: [])
+      end
     end
 
     def parse
@@ -100,13 +110,24 @@ module Slimi
         node = DoctypeNode.new(location(start), type)
         finish_line
         node
-      elsif @scanner.skip(/(ruby|javascript|css|markdown)[ \t]*:/)
+      elsif @scanner.skip(/(#{EMBEDDED_NAMES})[ \t]*:/)
         embedded(start, @scanner[1])
       elsif (name = embedded_attribute_header)
         embedded_with_attributes(start, name)
+      elsif @smart_text && @scanner.match?(/>/)
+        text(token(/>/))
+      elsif @implicit_text && !smart_tag?
+        text(location(start))
       else
         tag
       end
+    end
+
+    def smart_tag?
+      return true if @scanner.match?(/[a-z_0-9]/) || @scanner.match?(@splat)
+
+      marker = @scanner.check(@marker)
+      marker && (!@shortcuts.fetch(marker)[:attr] || @scanner.match?(/#{@marker}-*\p{Word}/))
     end
 
     def embedded_attribute_header

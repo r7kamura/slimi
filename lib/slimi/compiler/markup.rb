@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'slimi/embedded_renderer'
+require 'temple'
+
 module Slimi
   class Compiler
     module Markup
@@ -24,8 +27,11 @@ module Slimi
         }.freeze
       }.freeze
       EMBEDDED_WRAPPERS = {
+        'coffee' => 'script',
         'css' => 'style',
-        'javascript' => 'script'
+        'javascript' => 'script',
+        'sass' => 'style',
+        'scss' => 'style'
       }.freeze
       JAVASCRIPT_WRAPPERS = {
         both: ["<!--\n//<![CDATA[\n", "\n//]]>\n//-->"],
@@ -106,20 +112,20 @@ module Slimi
       def visit_embedded(node)
         ensure_engine_enabled(node)
         case node.name
-        when 'css', 'javascript' then visit_wrapped_embedded(node)
-        when 'markdown' then visit_markdown(node)
+        when *EMBEDDED_WRAPPERS.keys then visit_wrapped_embedded(node)
         when 'ruby' then visit_embedded_ruby(node)
-        else unsupported(node, "embedded #{node.name}")
+        else visit_document_engine(node)
         end
       end
 
       def ensure_engine_enabled(node)
         name = node.name.to_sym
-        enabled = engine_list(@options[:enable_engines])
-        disabled = engine_list(@options[:disable_engines])
+        settings = Embedded.settings(@options)
+        enabled = engine_list(settings[:enable_engines])
+        disabled = engine_list(settings[:disable_engines])
         return if (!enabled || enabled.include?(name)) && (!disabled || !disabled.include?(name))
 
-        unsupported(node, "embedded engine #{name} is disabled")
+        raise ::Temple::FilterError, "Embedded engine #{name} is disabled"
       end
 
       def engine_list(list)
@@ -138,7 +144,12 @@ module Slimi
         @generator.enter_tag(tag)
         wrapper = javascript_wrapper if node.name == 'javascript'
         @generator.content(wrapper.first) if wrapper
-        visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node))
+        if %w[css javascript].include?(node.name)
+          visit_verbatim_text(node.body.first, inline: inline_embedded_body?(node))
+        else
+          text = normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))
+          @generator.content(EmbeddedRenderer.new(node.name, @options).render(text))
+        end
         @generator.content(wrapper.last) if wrapper
         @generator.leave_tag(tag)
         @generator.text("</#{tag}>")
@@ -158,6 +169,8 @@ module Slimi
       end
 
       def visit_embedded_ruby(node)
+        raise ::Temple::FilterError, 'Embedded code is forbidden in logic less mode' if @options[:logic_less]
+
         source = normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))
         return if source.empty?
 
@@ -165,18 +178,26 @@ module Slimi
         @generator.ruby(source)
       end
 
-      def visit_markdown(node)
-        unsupported(node, 'markdown interpolation') if interpolation_nodes(node.body.first).any?
+      def visit_document_engine(node)
+        body = node.body.first
+        marker = "%#{body.object_id.to_s(36)}%"
+        expressions = []
+        text = if body.is_a?(InterpolatedTextNode)
+                 body.body.map do |part|
+                   next part.location.slice unless part.is_a?(InterpolationNode)
 
-        @generator.content(markdown_html(normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))))
-      end
-
-      def markdown_html(text)
-        require 'tilt'
-        engine = ::Tilt['markdown'] || raise(::LoadError, 'cannot load such file -- pandoc-ruby')
-        engine.new(default_encoding: 'utf-8') { text }.render
-      rescue ::LoadError
-        raise ::LoadError, 'cannot load such file -- pandoc-ruby'
+                   expressions << part
+                   "#{marker}#{expressions.size}%"
+                 end.join
+               else
+                 body.content_location.slice
+               end
+        text = normalize_content(text, inline: inline_embedded_body?(node))
+        html = EmbeddedRenderer.new(node.name, @options).render(text.gsub('\#{', '#{'))
+        html.split(/#{marker}(\d+)%/).each_slice(2) do |fragment, index|
+          @generator.content(fragment)
+          emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
+        end
       end
 
       def visit_verbatim_text(node, inline:)
@@ -207,9 +228,9 @@ module Slimi
 
       def emit_verbatim_interpolation(node)
         if node.escape?
-          @generator.escaped(node.ruby_source)
+          @generator.escaped(expression_for(node))
         else
-          @generator.raw(node.ruby_source)
+          @generator.raw(expression_for(node))
         end
       end
 
@@ -224,7 +245,11 @@ module Slimi
       end
 
       def normalized_verbatim(node, inline:)
-        content = node.content_location.slice.gsub("\r\n", "\n").tr("\r", "\n")
+        normalize_content(node.content_location.slice, inline:)
+      end
+
+      def normalize_content(text, inline:)
+        content = text.gsub("\r\n", "\n").tr("\r", "\n")
         lines = content.split("\n", -1)
         if inline && !content.start_with?("\n")
           join_inline_verbatim(lines.shift.to_s, lines)
