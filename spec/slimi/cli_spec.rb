@@ -22,7 +22,7 @@ RSpec.describe Slimi::Cli do
       expect(status).not_to be_success
       expect(output).to be_empty
       expect(errors.lines.size).to eq(3)
-      expect(errors).to end_with("(slim):2:3\n  $\n  ^\n")
+      expect(errors).to end_with("(__TEMPLATE__):2:2\n  $\n  ^\n")
     end
   end
 end

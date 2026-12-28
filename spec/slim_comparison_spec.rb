@@ -30,9 +30,9 @@ RSpec.describe SlimComparison do
     expect(row[:result]).not_to eq(:equal)
   end
 
-  it 'reports the template path for parser errors' do
+  it 'uses the Tilt filename for parser errors' do
     row = described_class.run({ source: "p\n  a\n b" }, file: 'test.slim')
-    expect(row[:slimi]).to include(phase: :prepare, file: 'test.slim', line: 3, column: 2)
+    expect(row[:slimi]).to include(phase: :prepare, file: '(__TEMPLATE__)', line: 3, column: 1)
   end
 
   it 'distinguishes failures and positions while ignoring wording' do

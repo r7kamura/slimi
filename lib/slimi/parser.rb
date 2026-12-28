@@ -5,9 +5,13 @@ module Slimi
     DELIMITERS = { '(' => ')', '[' => ']', '{' => '}' }.freeze
     OPENING = /[({\[]/
     EMBEDDED_NAMES = /asciidoc|coffee|css|javascript|markdown|rdoc|ruby|sass|scss|textile/
-    HEADER_PATTERN = ->(opening) { /(#{EMBEDDED_NAMES})(?=(?:[ \t]|#{opening.source})[^\r\n]*:)/ }
-    EMBEDDED_ATTRIBUTE_HEADER = HEADER_PATTERN.call(OPENING)
-    private_constant :OPENING, :HEADER_PATTERN, :EMBEDDED_ATTRIBUTE_HEADER
+    EMBEDDED_HEADER = /(#{EMBEDDED_NAMES})(?=[^\r\n]*:)/
+    HEADER_END = /:(?![^\r\n]*:)/
+    private_constant :OPENING, :EMBEDDED_HEADER, :HEADER_END
+
+    class SyntaxError < Errors::SlimSyntaxError
+    end
+
     SHORTCUTS = { '#' => { attr: 'id' }.freeze, '.' => { attr: 'class' }.freeze }.freeze
     SPLAT = /\*(?=\S)/
     TAG = /\p{Word}(?:[\p{Word}:-]*\p{Word})?/
@@ -110,14 +114,12 @@ module Slimi
         node = DoctypeNode.new(location(start), type)
         finish_line
         node
-      elsif @scanner.skip(/(#{EMBEDDED_NAMES})[ \t]*:/)
-        embedded(start, @scanner[1])
-      elsif (name = embedded_attribute_header)
-        embedded_with_attributes(start, name)
       elsif @smart_text && @scanner.match?(/>/)
         text(token(/>/))
       elsif @implicit_text && !smart_tag?
         text(location(start))
+      elsif @scanner.skip(EMBEDDED_HEADER)
+        embedded_header(start, @scanner[1])
       else
         tag
       end
@@ -130,31 +132,16 @@ module Slimi
       marker && (!@shortcuts.fetch(marker)[:attr] || @scanner.match?(/#{@marker}-*\p{Word}/))
     end
 
-    def embedded_attribute_header
-      @embedded_attribute_header ||= @opening.equal?(OPENING) ? EMBEDDED_ATTRIBUTE_HEADER : HEADER_PATTERN.call(@opening)
-      @scanner.skip(@embedded_attribute_header) && @scanner[1]
-    end
-
-    def embedded_with_attributes(start, name)
+    def embedded_header(start, name)
+      delimiter = @scanner.pos + @scanner.check(/[^\r\n]*:/).bytesize - 1
       attributes = []
-      parse_embedded_attributes(attributes)
-      @scanner.skip(/[ \t]*/)
-      return embedded(start, name, attributes) if @scanner.skip(':')
-
-      @scanner.pos = start
-      tag
+      parse_attributes(attributes, terminator: HEADER_END) unless @scanner.match?(/[ \t]*:/)
+      unexpected_end('Unclosed attribute string') if @scanner.pos > delimiter
+      @scanner.pos = delimiter + 1
+      embedded(start, name, attributes)
     end
 
-    def parse_embedded_attributes(attributes)
-      loop do
-        previous = @scanner.pos
-        parse_attributes(attributes, terminator: /:(?=\s|\z)/)
-        break if @scanner.pos == previous
-        break unless @scanner.match?(/[ \t]+(?:#{@attribute_name}|#{@opening.source}|#{@splat.source})/)
-      end
-    end
-
-    def embedded(start, name, attributes = [])
+    def embedded(start, name, attributes)
       header = location(start)
       @scanner.skip(/[ \t]*/)
       first = @scanner.pos
@@ -186,7 +173,7 @@ module Slimi
       whitespace_control_location = token(/[<>]+/) unless control
       @scanner.skip(/[ \t]*/)
       first = @scanner.pos
-      last = @ruby.script || error('Expected continuation')
+      last = @ruby.script || unexpected_end('Expected continuation')
       content_location = location(first, last)
       if control
         ControlNode.new(location(start), nested_body, content_location:, operator_location:)
@@ -237,7 +224,7 @@ module Slimi
       start = @scanner.pos
       while (marker = @scanner.scan(@marker))
         definition = @shortcuts.fetch(marker)
-        each_shortcut_attribute(definition) do |name, content|
+        each_shortcut_attribute(definition, start) do |name, content|
           attributes << ShorthandAttributeNode.new(location(start), name: name.to_s.dup, value: content.to_s.dup)
         end
         start = @scanner.pos
@@ -245,10 +232,10 @@ module Slimi
       attributes
     end
 
-    def each_shortcut_attribute(definition, &)
+    def each_shortcut_attribute(definition, start, &)
       attribute = definition[:attr]
       if attribute
-        value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)+}) || error('Expected shorthand value')
+        value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)+}) || error('Expected shorthand value', start)
         if attribute.is_a?(::Proc)
           attribute.call(value).each(&)
         else
@@ -269,7 +256,7 @@ module Slimi
 
         start = @scanner.pos
         if (operator = token(@splat))
-          expression = ruby_value(closing || terminator)
+          expression = closing && @scanner.match?(closing) ? location(@scanner.pos) : ruby_value(closing || terminator)
           attributes << SplatNode.new(location(start), operator_location: operator, content_location: expression)
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
           attributes << attribute(name, closing || terminator)
@@ -307,20 +294,22 @@ module Slimi
 
     def ruby_value(closing)
       start = @scanner.pos
-      error('Expected Ruby expression', error_class: Errors::InvalidEmptyAttributeError) unless @ruby.attribute(closing) && @scanner.pos > start
+      error('Unclosed Ruby expression', attribute_error_offset, error_class: Errors::RubyAttributeClosingDelimiterNotFoundError) unless @ruby.attribute(closing)
+      error('Expected Ruby expression', error_class: Errors::InvalidEmptyAttributeError) if @scanner.pos == start
       location(start)
     end
 
-    def last_attribute_line_start
+    def unexpected_end(message)
       last = @source.text.byterindex(/[^\r\n]/)
-      @source.line_starts.reverse_each.find { |offset| offset <= last }
+      start = @source.line_starts.reverse_each.find { |offset| offset <= last }
+      error(message, start, error_class: Errors::UnexpectedEosError)
     end
 
     def string
       start = @scanner.pos
       quote = @scanner.getch
       parts = fragments(quote:, limit: @source.text.bytesize)
-      error('Unclosed attribute string', last_attribute_line_start, error_class: Errors::UnexpectedEosError) unless @scanner.skip(quote)
+      unexpected_end('Unclosed attribute string') unless @scanner.skip(quote)
       parts ? InterpolatedStringNode.new(location(start), parts) : StringNode.new(location(start))
     end
 
@@ -357,9 +346,16 @@ module Slimi
         elsif quote && depth.positive? && @scanner.skip('}')
           depth -= 1
         elsif @scanner.match?('#{')
+          first = @scanner.pos
+          expression = interpolation(limit)
+          unless expression
+            unexpected_end('Unclosed attribute string') if quote
+            @scanner.pos = limit
+            break
+          end
           parts ||= []
-          parts << TextNode.new(location(start)) if @scanner.pos > start
-          parts << interpolation(limit)
+          parts << TextNode.new(location(start, first)) if first > start
+          parts << expression
           start = @scanner.pos
         else
           @scanner.skip(/[^{}#\\'"\r\n]+/) || @scanner.getch
@@ -373,7 +369,8 @@ module Slimi
       start = @scanner.pos
       @scanner.skip('#{')
       last = @ruby.interpolation
-      error('Unclosed interpolation', limit) unless last && last <= limit
+      return unless last && last <= limit
+
       raw = @source.text.byteslice(start + 2, 1) == '{' && @source.text.byteslice(last - 2, 1) == '}'
       first = start + (raw ? 3 : 2)
       InterpolationNode.new(location(start), operator_location: location(start, first), content_location: location(first, last - (raw ? 2 : 1)), escape: !raw)

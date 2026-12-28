@@ -47,6 +47,6 @@ RSpec.describe Slimi::Generator::SplatAttributes do
 
   it 'raises when the same id is stored twice' do
     attributes.static('id', 'a')
-    expect { attributes.splat(id: 'b') }.to raise_error(Slimi::Errors::MultipleAttributesError, 'Multiple id attributes specified')
+    expect { attributes.splat(id: 'b') }.to raise_error(RuntimeError, 'Multiple id attributes specified')
   end
 end

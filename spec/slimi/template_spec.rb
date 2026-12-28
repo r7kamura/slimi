@@ -47,7 +47,43 @@ RSpec.describe Slimi::Template do
     expect(scope.instance_variable_get(:@buffer)).to eq('original')
   end
 
+  [
+    "ruby: a = 1\n= missing_name",
+    "\nruby:\n  a = 1\n  b = 2\n= a + b\n= missing_name",
+    "ruby:\n  a = 1\n\n= missing_name"
+  ].each do |source|
+    it "reports the same line after embedded Ruby for #{source.inspect}" do
+      expect { Slim::Template.new('view.slim') { source }.render }.to raise_error(NameError) do |error|
+        position = error.backtrace.first.split(':').take(2)
+        expect { described_class.new('view.slim') { source }.render }.to raise_error(NameError) do |actual|
+          expect(actual.backtrace.first.split(':').take(2)).to eq(position)
+        end
+      end
+    end
+  end
+
+  [
+    "= foo,\n  bar,\n",
+    "\n.#test\n",
+    "\ndiv.#test\n",
+    "p\n  img src=[hash[1] + hash[2]\n",
+    "p title=\"\#{name\"\n",
+    "section\n  p title=\"??\" id=\n",
+    'html: body: /comment',
+    'img / text',
+    '*'
+  ].each do |source|
+    it "matches the parser position for #{source.inspect}" do
+      expect { Slim::Template.new('view.slim') { source } }.to raise_error(Slim::Parser::SyntaxError) do |reference|
+        expect { described_class.new('view.slim') { source } }.to raise_error(Slimi::Parser::SyntaxError) do |error|
+          expect(error).to have_attributes(file: reference.file, lineno: reference.lineno, column: reference.column, line: reference.line)
+          expect(error.backtrace.first).to eq(reference.backtrace.first)
+        end
+      end
+    end
+  end
+
   it 'includes the filename in syntax errors' do
-    expect { described_class.new('view.slim') { "div\n  $" } }.to raise_error(Slimi::Errors::UnknownLineIndicatorError, /view.slim:2:3/)
+    expect { described_class.new('view.slim') { "div\n  $" } }.to raise_error(Slimi::Parser::SyntaxError, /view.slim:2:2/)
   end
 end

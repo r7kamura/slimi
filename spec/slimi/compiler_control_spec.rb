@@ -65,13 +65,34 @@ RSpec.describe Slimi::Compiler do
       expect(values).to eq(reference).and eq(['unused'])
     end
 
-    it 'points at an orphan branch nested under a loop' do
-      source = "p 日本語\n- 2.times\n  - else\n    p no"
-      expect { described_class.new.call(source) }.to raise_error(Slimi::UnsupportedFeatureError) do |error|
-        expect(error.location.start_line).to eq(3)
-        expect(error.location.start_byte_column).to eq(2)
-        expect(error.location.slice).to eq('- else')
+    [
+      "- else\n  p orphan",
+      "p Hello\n- 2.times\n  - else\n    p no",
+      "= if true\n  | ok\n- else\n  | no",
+      "\np\n  - test = 123\n    = 1",
+      "\np\n  = 'Hello'\n    = 1",
+      "ruby: a = { b: 1 }\n= a[:b]"
+    ].each do |source|
+      it "reports the Ruby syntax error while rendering #{source.inspect}" do
+        reference = Slim::Template.new('view.slim') { source }
+        template = Slimi::Template.new('view.slim') { source }
+        expect { reference.render }.to raise_error(SyntaxError) do |error|
+          expect { template.render }.to raise_error(SyntaxError, /\A#{Regexp.escape(error.message.split(':', 3).take(2).join(':'))}:/)
+        end
       end
+    end
+
+    ["- if true\n  p hi\n- end", '#alpha id="beta"'].each do |source|
+      it "rejects #{source.inspect} before rendering" do
+        expect { Slim::Template.new { source } }.to raise_error(Temple::FilterError)
+        expect { Slimi::Template.new { source } }.to raise_error(Temple::FilterError)
+      end
+    end
+
+    it 'rejects a nested branch in a case output' do
+      source = "= case 1\n  - when 1\n    | yes"
+      expect { Slim::Template.new { source } }.to raise_error(Temple::InvalidExpression)
+      expect { Slimi::Template.new { source } }.to raise_error(Temple::InvalidExpression)
     end
   end
 end

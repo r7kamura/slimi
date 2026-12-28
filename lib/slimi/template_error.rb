@@ -8,14 +8,19 @@ module Slimi
       @diagnostic = diagnostic
       location = diagnostic.location
       super(
-        column: location.start_character_column + 1,
-        file_path: '(slim)',
-        line: location.source.text.lines[location.start_line - 1].to_s,
+        column: location.start_character_column,
+        file_path: '(__TEMPLATE__)',
+        line: source_line(location),
         line_number: location.start_line
       )
     end
 
     private
+
+    def source_line(location)
+      starts = location.source.line_starts
+      location.source.text.byteslice(starts[location.start_line - 1]...starts[location.start_line])
+    end
 
     def error_type
       diagnostic.message

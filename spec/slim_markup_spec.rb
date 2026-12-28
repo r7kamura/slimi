@@ -7,10 +7,10 @@ RSpec.describe 'Slim' do
   slimi_template = Slimi::Template
   slim_template = Slim::Template
 
-  it 'keeps a delimited attribute and a following Ruby attribute on a JavaScript block' do
+  it 'ignores attributes following a delimited list on a JavaScript block' do
     source = "javascript[type=\"module\"] id=(1 + 1):\n  foo\n"
     html = slimi_template.new { source }.render
-    expect(html).to eq('<script id="2" type="module">foo</script>')
+    expect(html).to eq(slim_template.new { source }.render)
   end
 
   it 'renders a JavaScript block whose quoted attribute contains a colon' do
@@ -20,9 +20,9 @@ RSpec.describe 'Slim' do
     expect(html).to eq('<script title="a: b">foo</script>')
   end
 
-  it 'keeps a colon inside delimited JavaScript attributes from starting a block' do
+  it 'rejects a JavaScript header cut off inside a quoted attribute' do
     source = 'javascript[title="a: b"]'
-    expect(Slimi.parse(source).document.body.first).to be_a(Slimi::TagNode)
+    expect { slimi_template.new { source } }.to raise_error(Slimi::Parser::SyntaxError)
   end
 
   it 'renders interpolated JavaScript header attributes' do
@@ -72,9 +72,9 @@ RSpec.describe 'Slim' do
     end
   end
 
-  it 'records the Slim one-line Ruby colon difference' do
+  it 'uses the last colon in one-line Ruby like Slim' do
     source = "ruby: a = { b: 1 }\n= a[:b]\n"
-    expect(Slimi::Engine.new.call(source)).to include('a = { b: 1 }')
+    expect { slimi_template.new { source }.render }.to raise_error(SyntaxError)
     expect { Slim::Template.new { source }.render }.to raise_error(SyntaxError)
   end
 end

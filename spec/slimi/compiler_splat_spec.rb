@@ -84,7 +84,7 @@ RSpec.describe Slimi::Compiler do
     ].each do |source|
       it "rejects duplicate ids for #{source.inspect} like Slim" do
         expect { render_slim(source) }.to raise_error(/Multiple id attributes specified/)
-        expect { render_compiler(source, binding) }.to raise_error(Slimi::Errors::MultipleAttributesError, 'Multiple id attributes specified')
+        expect { render_compiler(source, binding) }.to raise_error(RuntimeError, 'Multiple id attributes specified')
       end
     end
 
@@ -133,7 +133,7 @@ RSpec.describe Slimi::Compiler do
       expect { Slim::Template.new { source }.render(context) }.to raise_error(/Multiple id attributes specified/)
       expect(calls).to eq(%i[id splat_id])
       calls.clear
-      expect { eval(described_class.new.call(source), context.instance_eval { binding }) }.to raise_error(Slimi::Errors::MultipleAttributesError)
+      expect { eval(described_class.new.call(source), context.instance_eval { binding }) }.to raise_error(RuntimeError)
       expect(calls).to eq(%i[id splat_id])
     end
 

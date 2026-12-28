@@ -148,7 +148,7 @@ module Slimi
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if INVALID_ATTRIBUTE_NAME_REGEXP.match?(name)
 
         if @attributes.key?(name)
-          raise Errors::MultipleAttributesError, "Multiple #{name} attributes specified" unless name == 'class'
+          raise "Multiple #{name} attributes specified" unless name == 'class'
 
           @attributes[name] = "#{@attributes[name]} #{value}"
         else
@@ -224,13 +224,13 @@ module Slimi
       ruby(@buffer_name)
     end
 
-    attr_writer :source_location
+    attr_writer :source_node
 
     def ruby(source)
       flush_buffer
-      if @source_location && @options[:source_map]
-        @options[:source_map][@source.bytesize] = @source_location
-        @source_location = nil
+      if @source_node && @options[:source_map]
+        @options[:source_map][@source.bytesize] = @source_node
+        @source_node = nil
       end
       @source << source << "\n"
     end

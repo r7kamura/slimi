@@ -23,6 +23,7 @@ module Slimi
   autoload :InterpolatedStringNode, 'slimi/interpolated_string_node'
   autoload :InterpolatedTextNode, 'slimi/interpolated_text_node'
   autoload :InterpolationNode, 'slimi/interpolation_node'
+  autoload :InvalidAttributeNameError, 'slimi/errors'
   autoload :Location, 'slimi/location'
   autoload :Node, 'slimi/node'
   autoload :OutputNode, 'slimi/output_node'

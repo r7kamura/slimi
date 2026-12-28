@@ -69,8 +69,8 @@ RSpec.describe 'Slim' do
 
         it 'reports the expected syntax error at the marked position' do
           expect { template.new { slim }.render }.to raise_error(Slimi::Errors::SlimSyntaxError) do |error|
-            expect(error.class.name.delete_prefix('Slimi::Errors::')).to eq(blocks.fetch('Parse errors').chomp)
-            expect([error.line_number, error.column - 1]).to eq(blocks.fetch(:position))
+            expect(result.errors.first.error_class.name.delete_prefix('Slimi::Errors::')).to eq(blocks.fetch('Parse errors').chomp)
+            expect([error.line_number, error.column]).to eq(blocks.fetch(:position))
           end
         end
       elsif blocks.key?('Syntax tree')

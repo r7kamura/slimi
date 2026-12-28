@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'slimi'
+require 'slimi/template_line_map'
 require 'tilt'
 
 module Slimi
@@ -8,12 +9,17 @@ module Slimi
     def prepare
       metadata[:mime_type] = options.fetch(:mime_type, 'text/html')
       source_map = {}
-      @source = Engine.new(options.merge(file: file || options[:file], source_map:)).call(data)
-      @template_lines = template_lines(source_map)
+      @source = Engine.new(options.merge(file:, source_map:)).call(data)
+      @template_lines = TemplateLineMap.new(source_map).call(@source, line)
     end
 
     def evaluate(...)
       super
+    rescue ::SyntaxError => e
+      message = translated_syntax_message(e)
+      raise if message == e.message
+
+      raise e, message, e.backtrace
     rescue ::StandardError, ::ScriptError => e
       translate_backtrace(e)
       raise
@@ -25,20 +31,11 @@ module Slimi
 
     private
 
-    def template_lines(source_map)
-      return {} if source_map.empty?
-
-      lines = {}
-      offset = 0
-      @source.each_line.with_index(line) do |ruby, number|
-        if (location = source_map[offset])
-          location.slice.each_line.with_index do |_, index|
-            lines[number + index] = line + location.start_line + index - 1
-          end
-        end
-        offset += ruby.bytesize
+    def translated_syntax_message(error)
+      error.message.sub(/\A#{::Regexp.escape(eval_file)}:(\d+):/) do |prefix|
+        number = @template_lines[::Regexp.last_match(1).to_i]
+        number ? "#{eval_file}:#{number}:" : prefix
       end
-      lines
     end
 
     def translate_backtrace(error)

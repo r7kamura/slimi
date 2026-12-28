@@ -174,7 +174,7 @@ module Slimi
         source = normalized_verbatim(node.body.first, inline: inline_embedded_body?(node))
         return if source.empty?
 
-        @generator.source_location = node.body.first.content_location
+        @generator.source_node = node
         @generator.ruby(source)
       end
 
@@ -214,7 +214,7 @@ module Slimi
         index = 0
         remainder = text
         until remainder.empty?
-          if remainder.start_with?('#{')
+          if remainder.start_with?('#{') && interpolations[index]
             emit_verbatim_interpolation(interpolations.fetch(index))
             remainder = remainder.byteslice(interpolation_span(remainder), remainder.bytesize)
             index += 1

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'ripper'
+require 'temple/exceptions'
 require 'slimi'
 require 'slimi/compiler/control'
 require 'slimi/compiler/markup'

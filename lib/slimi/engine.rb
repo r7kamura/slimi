@@ -18,18 +18,18 @@ module Slimi
     def call(source)
       compiler_class.new(options, generator_class:).call(source)
     rescue TemplateError => e
-      raise unless e.diagnostic.error_class
-
-      raise syntax_error(e, source.lines[e.line_number - 1].to_s)
+      error = syntax_error(e)
+      raise error, error.message, ["#{error.file}:#{error.lineno}", *e.backtrace]
     end
 
     private
 
-    def syntax_error(error, line)
-      error.diagnostic.error_class.new(
-        column: error.diagnostic.error_class == Errors::UnexpectedEosError ? line.length + 1 : error.column,
-        file_path: options[:filename] || options[:file] || '(slim)',
-        line:,
+    def syntax_error(error)
+      Parser::SyntaxError.new(
+        column: error.column,
+        error: error.diagnostic.message,
+        file_path: options[:filename] || options[:file] || '(__TEMPLATE__)',
+        line: error.diagnostic.error_class == Errors::UnexpectedEosError ? '' : error.line.chomp,
         line_number: error.line_number
       )
     end

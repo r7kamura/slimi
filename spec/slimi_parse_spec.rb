@@ -167,12 +167,25 @@ RSpec.describe Slimi, '.parse' do
     expect(result.errors.first.message).to include('page.slim')
   end
 
-  ['p(', 'p a=(x', '| #{x', '= a,'].each do |source|
+  ['p(', 'p a=(x'].each do |source|
     it "reports missing input at EOF for #{source.inspect}" do
       result = described_class.parse(source)
       expect(result).not_to be_success
       expect(result.errors.first.location.start_byte_offset).to eq(source.bytesize)
     end
+  end
+
+  it 'keeps a trailing incomplete interpolation literal without losing earlier Ruby' do
+    source = 'p #{value} #{unfinished'
+    document = parse(source)
+    expect(document.each_descendant(type: Slimi::RubyNode).map(&:ruby_source)).to eq(['value'])
+    expect(Slimi::Template.new { source }.render(nil, value: '<')).to eq('<p>&lt; #{unfinished</p>')
+  end
+
+  it 'keeps byte offsets in a JavaScript header and its body' do
+    source = 'javascript[type="#{kind}"] id=(ignored): alert(#{name})'
+    nodes = parse(source).each_descendant(type: Slimi::RubyNode)
+    expect(nodes.map { |node| [node.ruby_source, node.content_location.start_byte_offset] }).to eq([['kind', 19], ['name', source.index('name')]])
   end
 
   it 'respects custom markers and attribute delimiters' do
@@ -222,9 +235,9 @@ RSpec.describe Slimi, '.parse' do
     expect(nodes.map { |node| node.content_location.start_byte_offset...node.content_location.end_byte_offset }).to eq([19...23, 29...33, 45...49])
   end
 
-  it 'distinguishes an inline JavaScript body from a colon inside a tag attribute' do
+  it 'uses the final colon to start a JavaScript body' do
     expect(parse('javascript type="module": alert(#{name})').body.first.body.first.slice).to eq('alert(#{name})')
-    expect(parse('javascript title="a: b"').body.first).to be_a(Slimi::TagNode)
+    expect(described_class.parse('javascript title="a: b"')).not_to be_success
   end
 
   it 'parses JavaScript attributes wrapped in delimiters as an embedded block' do
@@ -243,9 +256,9 @@ RSpec.describe Slimi, '.parse' do
     expect(parenthesized.body.first.slice).to eq('foo')
   end
 
-  it 'keeps a colon inside delimited JavaScript attributes from starting a block' do
-    expect(parse('javascript[title="a: b"]').body.first).to be_a(Slimi::TagNode)
-    expect(parse('javascript(title="a: b")').body.first).to be_a(Slimi::TagNode)
+  it 'requires complete attributes before the last colon' do
+    expect(described_class.parse('javascript[title="a: b"]')).not_to be_success
+    expect(described_class.parse('javascript(title="a: b")')).not_to be_success
     embedded = parse('javascript[title="a: b"]: foo').body.first
     expect(embedded).to be_a(Slimi::EmbeddedNode)
     expect(embedded.attributes.fetch(0).value.slice).to eq('"a: b"')
