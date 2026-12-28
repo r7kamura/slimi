@@ -1,46 +1,44 @@
 # Performance
 
-These benchmarks compare [Slimi at f7e7acd](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e) with Slim 5.2.2 on eight [sample templates](https://github.com/r7kamura/slimi/tree/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates).
+These benchmarks compare Slimi 1.0.0 with Slim 5.2.2 on eight [sample templates](../benchmark/templates).
 
-For a comparison with the current checkout, follow the [benchmark instructions](../benchmark/README.md). The current scripts use benchmark-ips and build sample data inside the templates. The results below use the runner at f7e7acd, which passed prepared data as locals.
+Each bar shows Slimi's throughput relative to Slim (1.00×) with the same YJIT setting for both engines. Each chart has its own scale. Expand the tables for operations per second.
 
-Each bar shows Slimi's throughput relative to Slim (1.00×) with the same YJIT setting. Each chart has its own scale. Expand the tables for operations per second.
-
-On the [three-post index](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 14.23 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.28 times as many pages per second.
+On the [three-post index](../benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 11.94 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.47 times as many pages per second. The render benchmark excludes Rails request handling.
 
 ## Parse
 
-Each iteration builds a syntax tree with `Slim::Parser.new.call(source)` or `Slimi.parse(source)`.
+Each iteration creates a parser and builds a syntax tree. Before timing, the script checks that both parsers accept the template.
 
 ```text
 Throughput (higher is faster)
 
-Template             YJIT  Ratio
-Slim                       1.00×  █
+Template            YJIT Ratio
+Slim                      1.00×  █▊
 
-attributes           off   8.20×  ████████
-                     on   15.31×  ███████████████
+attributes          off   5.57×  █████████▉
+                    on   10.34×  ██████████████████▌
 
-control_flow         off   5.76×  ██████
-                     on   10.10×  ██████████
+control_flow        off   4.92×  ████████▊
+                    on    8.36×  ██████████████▉
 
-dynamic_attributes   off  13.09×  █████████████
-                     on   20.25×  ████████████████████
+dynamic_attributes  off   6.34×  ███████████▎
+                    on   10.66×  ███████████████████
 
-interpolation        off  13.80×  ██████████████
-                     on   24.15×  ████████████████████████
+interpolation       off   9.32×  ████████████████▋
+                    on   15.70×  ████████████████████████████
 
-multiline            off   8.96×  █████████
-                     on   16.57×  █████████████████
+multiline           off   6.21×  ███████████▏
+                    on   11.31×  ████████████████████▏
 
-static               off  10.13×  ██████████
-                     on   16.18×  ████████████████
+static              off   8.16×  ██████████████▌
+                    on   13.86×  ████████████████████████▊
 
-typical              off   3.17×  ███
-                     on    5.76×  ██████
+typical             off   2.62×  ████▋
+                    on    4.60×  ████████▎
 
-whitespace           off   7.51×  ████████
-                     on   14.40×  ██████████████
+whitespace          off   5.22×  █████████▍
+                    on   10.67×  ███████████████████
 ```
 
 <details>
@@ -48,50 +46,50 @@ whitespace           off   7.51×  ████████
 
 | Template | Slim off | Slimi off | Ratio | Slim on | Slimi on | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| attributes | 8,409 | 68,943 | 8.20× | 8,956 | 137,133 | 15.31× |
-| control_flow | 7,853 | 45,218 | 5.76× | 8,993 | 90,799 | 10.10× |
-| dynamic_attributes | 8,487 | 111,090 | 13.09× | 9,486 | 192,097 | 20.25× |
-| interpolation | 7,572 | 104,470 | 13.80× | 8,409 | 203,054 | 24.15× |
-| multiline | 7,666 | 68,674 | 8.96× | 8,353 | 138,437 | 16.57× |
-| static | 8,346 | 84,570 | 10.13× | 9,132 | 147,741 | 16.18× |
-| typical | 6,776 | 21,450 | 3.17× | 7,826 | 45,105 | 5.76× |
-| whitespace | 7,850 | 58,982 | 7.51× | 8,721 | 125,560 | 14.40× |
+| attributes | 8,193 | 45,595 | 5.57× | 9,156 | 94,678 | 10.34× |
+| control_flow | 7,778 | 38,261 | 4.92× | 8,817 | 73,749 | 8.36× |
+| dynamic_attributes | 8,352 | 52,952 | 6.34× | 9,097 | 96,937 | 10.66× |
+| interpolation | 7,606 | 70,899 | 9.32× | 8,162 | 128,127 | 15.70× |
+| multiline | 7,277 | 45,191 | 6.21× | 7,921 | 89,593 | 11.31× |
+| static | 8,607 | 70,267 | 8.16× | 8,845 | 122,569 | 13.86× |
+| typical | 6,528 | 17,110 | 2.62× | 7,209 | 33,196 | 4.60× |
+| whitespace | 8,184 | 42,734 | 5.22× | 8,697 | 92,826 | 10.67× |
 
 </details>
 
 ## Compile
 
-Compilation includes parsing the template and generating Ruby source. At f7e7acd, the benchmark called `Slimi::Engine.new.call(source)`. The current v1 API uses `Slimi.compile(source)` instead.
+Each iteration converts Slim source to Ruby code. Both engines initialize a compiler and parse the template on every call.
 
 ```text
 Throughput (higher is faster)
 
-Template             YJIT  Ratio
-Slim                       1.00×  █
+Template            YJIT Ratio
+Slim                      1.00×  █
 
-attributes           off  12.17×  ████████████
-                     on   22.44×  ██████████████████████
+attributes          off  10.90×  ███████████▎
+                    on   20.40×  █████████████████████
 
-control_flow         off   9.77×  ██████████
-                     on   17.94×  ██████████████████
+control_flow        off   9.85×  ██████████▏
+                    on   16.92×  █████████████████▍
 
-dynamic_attributes   off  17.29×  █████████████████
-                     on   33.03×  █████████████████████████████████
+dynamic_attributes  off  12.28×  ████████████▋
+                    on   21.68×  ██████████████████████▎
 
-interpolation        off  17.17×  █████████████████
-                     on   35.06×  ███████████████████████████████████
+interpolation       off  15.28×  ███████████████▊
+                    on   27.21×  ████████████████████████████
 
-multiline            off  12.19×  ████████████
-                     on   26.50×  ███████████████████████████
+multiline           off  10.86×  ███████████▏
+                    on   20.09×  ████████████████████▋
 
-static               off  12.91×  █████████████
-                     on   25.54×  ██████████████████████████
+static              off  12.55×  ████████████▉
+                    on   24.39×  █████████████████████████▏
 
-typical              off   7.47×  ███████
-                     on   14.23×  ██████████████
+typical             off   6.97×  ███████▏
+                    on   11.94×  ████████████▎
 
-whitespace           off  10.96×  ███████████
-                     on   22.22×  ██████████████████████
+whitespace          off  10.15×  ██████████▌
+                    on   19.65×  ████████████████████▎
 ```
 
 <details>
@@ -99,50 +97,50 @@ whitespace           off  10.96×  ███████████
 
 | Template | Slim off | Slimi off | Ratio | Slim on | Slimi on | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| attributes | 1,848 | 22,494 | 12.17× | 2,626 | 58,919 | 22.44× |
-| control_flow | 1,829 | 17,880 | 9.77× | 2,514 | 45,113 | 17.94× |
-| dynamic_attributes | 2,080 | 35,958 | 17.29× | 3,097 | 102,284 | 33.03× |
-| interpolation | 1,944 | 33,392 | 17.17× | 2,595 | 90,993 | 35.06× |
-| multiline | 1,749 | 21,325 | 12.19× | 2,306 | 61,105 | 26.50× |
-| static | 2,181 | 28,160 | 12.91× | 3,145 | 80,316 | 25.54× |
-| typical | 1,316 | 9,837 | 7.47× | 1,706 | 24,272 | 14.23× |
-| whitespace | 1,859 | 20,387 | 10.96× | 2,564 | 56,967 | 22.22× |
+| attributes | 1,624 | 17,706 | 10.90× | 2,178 | 44,429 | 20.40× |
+| control_flow | 1,652 | 16,272 | 9.85× | 2,284 | 38,649 | 16.92× |
+| dynamic_attributes | 1,868 | 22,946 | 12.28× | 2,524 | 54,718 | 21.68× |
+| interpolation | 1,793 | 27,387 | 15.28× | 2,385 | 64,894 | 27.21× |
+| multiline | 1,620 | 17,584 | 10.86× | 2,151 | 43,220 | 20.09× |
+| static | 2,124 | 26,663 | 12.55× | 3,061 | 74,661 | 24.39× |
+| typical | 1,189 | 8,283 | 6.97× | 1,535 | 18,338 | 11.94× |
+| whitespace | 1,692 | 17,169 | 10.15× | 2,337 | 45,924 | 19.65× |
 
 </details>
 
 ## Render
 
-Each iteration calls a method built from the generated Ruby, passing the same locals and producing HTML. This excludes compilation, data preparation and framework overhead.
+The script compiles each template once and checks that both engines produce byte-identical HTML. It then times repeated calls to the compiled methods, including any sample data the template creates.
 
 ```text
 Throughput (higher is faster)
 
-Template             YJIT  Ratio
-Slim                       1.00×  ██████████████████
+Template            YJIT Ratio
+Slim                      1.00×  ████████████
 
-attributes           off   1.29×  ███████████████████████
-                     on    1.17×  █████████████████████
+attributes          off   1.20×  ██████████████▌
+                    on    1.19×  ██████████████▎
 
-control_flow         off   1.12×  ████████████████████
-                     on    1.06×  ███████████████████
+control_flow        off   1.08×  ████████████▉
+                    on    1.00×  ████████████
 
-dynamic_attributes   off   1.31×  ████████████████████████
-                     on    1.40×  █████████████████████████
+dynamic_attributes  off   1.27×  ███████████████▏
+                    on    1.38×  ████████████████▌
 
-interpolation        off   1.18×  █████████████████████
-                     on    1.09×  ████████████████████
+interpolation       off   1.12×  █████████████▌
+                    on    1.03×  ████████████▍
 
-multiline            off   1.35×  ████████████████████████
-                     on    1.27×  ███████████████████████
+multiline           off   1.23×  ██████████████▊
+                    on    1.19×  ██████████████▎
 
-static               off   1.38×  █████████████████████████
-                     on    1.49×  ███████████████████████████
+static              off   1.29×  ███████████████▌
+                    on    1.22×  ██████████████▋
 
-typical              off   1.15×  █████████████████████
-                     on    1.28×  ███████████████████████
+typical             off   1.30×  ███████████████▋
+                    on    1.47×  █████████████████▋
 
-whitespace           off   1.26×  ███████████████████████
-                     on    1.22×  ██████████████████████
+whitespace          off   1.17×  ██████████████▏
+                    on    1.04×  ████████████▌
 ```
 
 <details>
@@ -150,56 +148,38 @@ whitespace           off   1.26×  ███████████████
 
 | Template | Slim off | Slimi off | Ratio | Slim on | Slimi on | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| attributes | 2,010,050 | 2,593,361 | 1.29× | 2,587,992 | 3,027,551 | 1.17× |
-| control_flow | 1,742,464 | 1,946,283 | 1.12× | 2,508,781 | 2,659,574 | 1.06× |
-| dynamic_attributes | 294,672 | 385,773 | 1.31× | 376,875 | 528,095 | 1.40× |
-| interpolation | 2,455,193 | 2,886,836 | 1.18× | 3,161,555 | 3,447,087 | 1.09× |
-| multiline | 1,954,270 | 2,647,604 | 1.35× | 2,562,788 | 3,243,594 | 1.27× |
-| static | 8,410,429 | 11,600,928 | 1.38× | 10,111,223 | 15,082,956 | 1.49× |
-| typical | 550,812 | 634,719 | 1.15× | 609,496 | 781,189 | 1.28× |
-| whitespace | 3,235,199 | 4,088,307 | 1.26× | 4,122,012 | 5,037,783 | 1.22× |
+| attributes | 1,664,571 | 2,005,583 | 1.20× | 2,278,982 | 2,704,580 | 1.19× |
+| control_flow | 1,313,997 | 1,416,605 | 1.08× | 2,035,296 | 2,041,626 | 1.00× |
+| dynamic_attributes | 255,784 | 323,656 | 1.27× | 306,455 | 421,386 | 1.38× |
+| interpolation | 2,149,584 | 2,407,987 | 1.12× | 2,964,330 | 3,067,610 | 1.03× |
+| multiline | 1,670,615 | 2,047,244 | 1.23× | 2,399,103 | 2,844,133 | 1.19× |
+| static | 9,108,701 | 11,788,052 | 1.29× | 10,639,674 | 12,936,613 | 1.22× |
+| typical | 393,049 | 512,682 | 1.30× | 440,631 | 649,123 | 1.47× |
+| whitespace | 2,832,046 | 3,327,058 | 1.17× | 3,972,056 | 4,128,554 | 1.04× |
 
 </details>
 
+With YJIT enabled, the two engines rendered `control_flow` at about the same rate. Both rendered just over two million pages per second, and the difference fell within the measurement error.
+
 ## Method
 
-- Intel Core i9-14900K, Ubuntu 22.04.4 on WSL2 (x86-64). All runs used logical CPU 2. Templates and gems were on the Linux filesystem.
-- Ruby 4.1.0 (149c31e378) built with GCC 11.4.0 and Rust 1.92.0, YJIT available and ZJIT disabled.
-- Bundler 4.1.4 with the [benchmark lockfile](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/Gemfile.lock), Temple 0.10.7, Thor 1.5.0 and Tilt 2.10.0.
+- Ruby 4.0.10 on Ubuntu 22.04 under WSL2, Intel Core i9-14900K
+- Slim 5.2.2, Temple 0.10.3, Tilt 2.4.0 and benchmark-ips 2.15.1
+- Two seconds of warmup and five seconds of measurement per engine and template
+- Separate processes for each phase, first with YJIT off and then with YJIT on
 
-Temple used Ripper for Ruby expressions. The benchmark bundle does not include the Prism gem, so Temple issues a warning when it tries to load Prism on Ruby 4.1.
+We repeated the full compile benchmark with YJIT enabled because throughput varied widely for `interpolation` and `whitespace`. The compile table and charts use the second run for YJIT on.
 
-The [archived measurements](https://github.com/r7kamura/slimi/blob/92be5d550c3681e4f010c25b1c4995bcb12ebda7/benchmark/performance.tsv) include an earlier Slimi revision. The [runner](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/run.rb) started a fresh process for each engine in this order.
+The repository, templates and gems were on the Linux filesystem. Both engines used their default options. The [scripts](../benchmark/README.md) read the templates before timing. Ratios use the rates reported by benchmark-ips before rounding to whole operations per second. Small differences can change direction across runs.
 
-- `slim` was Slim 5.2.2.
-- `baseline` was Slimi at [50b82e9](https://github.com/r7kamura/slimi/tree/50b82e92815c9f44f26e60c6c6c99d4ff70744ef).
-- `current` was Slimi at f7e7acd. Both Slimi revisions reported version 0.11.0.
-
-All three engines produced byte-identical HTML for every template with YJIT off and on.
-
-For each template and operation, the [benchmark](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/measure.rb) ran one warm-up batch and five timed batches per process. Each batch included 500 parses, 100 compilations or 50,000 renders. Timing used a monotonic clock with GC enabled and included loop and call overhead.
-
-For each run, we took the median time per call across the five timed batches. We converted the median of the five runs to operations per second. Ratios use unrounded rates.
-
-The smallest lead over Slim was 1.06× for [control flow](https://github.com/r7kamura/slimi/blob/f7e7acdb1224330d21f36284ee02320be690724e/benchmark/templates/control_flow.slim) rendering with YJIT enabled. The timing ranges overlap, so the order can vary between runs.
-
-## Reproduce the results at f7e7acd
-
-To repeat the comparison, use an idle Linux machine with Ruby 4.1.0 and YJIT support. Replace CPU 2 with an available logical CPU if needed. The runner checks out the earlier revision in a detached worktree and compares HTML on every run. Child processes inherit the YJIT setting through `RUBYOPT`.
+To repeat the comparison, run these commands from the repository root with Ruby 4.0.10 and YJIT support.
 
 ```sh
-set -e
-git clone https://github.com/r7kamura/slimi.git
-cd slimi
-git checkout --detach f7e7acdb1224330d21f36284ee02320be690724e
-export BUNDLE_GEMFILE="$PWD/benchmark/Gemfile"
-export BUNDLE_FROZEN=true BUNDLE_VERSION=system
+export BUNDLE_VERSION=system BUNDLE_FROZEN=true
 bundle install
-for round in check 1 2 3 4 5; do
-  for mode in disable enable; do
-    options=
-    if [ "$round" = check ]; then options=--check; fi
-    RUBYOPT=--$mode-yjit taskset -c 2 bundle exec ruby benchmark/run.rb $options > "$round-$mode.txt"
-  done
+
+for phase in parse compile render; do
+  bundle exec ruby --disable-yjit "benchmark/$phase.rb"
+  bundle exec ruby --yjit "benchmark/$phase.rb"
 done
 ```
