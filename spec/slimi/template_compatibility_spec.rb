@@ -4,6 +4,21 @@ require 'slim'
 require 'slimi'
 
 RSpec.describe Slimi::Template do
+  [
+    ['div(*)', NoMethodError],
+    ['p *nil', NoMethodError],
+    ['#alpha *{id: "beta"}', RuntimeError],
+    ['p *{"bad name" => 1}', Slimi::InvalidAttributeNameError]
+  ].each do |source, exception|
+    it "reports the template line below the attribute helper for #{source}" do
+      template = described_class.new('view.slim', 10) { "/ note\n#{source}" }
+      expect { template.render }.to raise_error(exception) do |error|
+        expect(error.backtrace.first).to include('generator.rb')
+        expect(error.backtrace.find { |frame| frame.start_with?('view.slim:') }).to start_with('view.slim:11:')
+      end
+    end
+  end
+
   it 'reports the template line of a failing expression with an initial line offset' do
     template = described_class.new('view.slim', 10) { "/ note\np Hi\np = missing_value" }
     expect { template.render }.to raise_error(NameError) do |error|

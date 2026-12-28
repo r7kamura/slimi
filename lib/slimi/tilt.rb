@@ -39,17 +39,22 @@ module Slimi
     end
 
     def translate_backtrace(error)
-      location = error.backtrace_locations&.first
-      return unless location&.path == eval_file && !error.frozen?
+      return if error.frozen?
 
-      number = @template_lines[location.lineno]
-      return unless number && number != location.lineno
+      locations = error.backtrace_locations
+      index = locations&.index { |location| location.path == eval_file }
+      return unless index
 
-      first, *rest = error.backtrace
-      prefix = "#{eval_file}:#{location.lineno}:"
-      return unless first&.start_with?(prefix)
+      line_number = locations[index].lineno
+      number = @template_lines[line_number]
+      return unless number && number != line_number
 
-      error.set_backtrace(["#{eval_file}:#{number}:#{first.delete_prefix(prefix)}", *rest])
+      trace = error.backtrace.dup
+      prefix = "#{eval_file}:#{line_number}:"
+      return unless trace[index]&.start_with?(prefix)
+
+      trace[index] = "#{eval_file}:#{number}:#{trace[index].delete_prefix(prefix)}"
+      error.set_backtrace(trace)
     end
   end
 end

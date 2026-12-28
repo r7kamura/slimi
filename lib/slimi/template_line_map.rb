@@ -32,6 +32,7 @@ module Slimi
         content = node.content_location
         start = content.start_line
       end
+      lines[number] = start + adjustment if content.start_byte_offset == content.end_byte_offset
       content.slice.each_line.with_index do |_, index|
         lines[number + index] = start + adjustment + index
       end

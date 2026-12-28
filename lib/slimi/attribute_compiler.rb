@@ -30,7 +30,9 @@ module Slimi
 
     def visit_splat_attribute(attribute)
       case attribute
-      when SplatNode then @generator.splat_attributes(@expression.call(attribute))
+      when SplatNode
+        @generator.source_node = attribute
+        @generator.splat_attributes(@expression.call(attribute))
       when ShorthandAttributeNode then @generator.splat_static_attribute(attribute.name, attribute.value)
       when AttributeNode then visit_splat_regular_attribute(attribute)
       else raise UnsupportedFeatureError.new(attribute, attribute.class.name)
