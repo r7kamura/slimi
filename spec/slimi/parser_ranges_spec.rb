@@ -52,6 +52,7 @@ RSpec.describe Slimi::Parser do
     ["div *foo\n", ['Document', 0, 9, ['TagNode', 0, 8, ['SplatNode', 4, 8]]]],
     ["div *{ \"a\" => \"b\" }\n", ['Document', 0, 20, ['TagNode', 0, 19, ['SplatNode', 4, 19]]]],
     ["div.static *foo id=\"x\"\n", ['Document', 0, 23, ['TagNode', 0, 22, ['ShorthandAttributeNode', 3, 10], ['SplatNode', 11, 15], ['AttributeNode', 16, 22, ['StringNode', 19, 22]]]]],
+    ['p.赤<>[a="#{x}" *h]: b', ['Document', 0, 23, ['TagNode', 0, 20, ['ShorthandAttributeNode', 1, 5], ['AttributeNode', 8, 16, ['InterpolatedStringNode', 10, 16, ['InterpolationNode', 11, 15]]], ['SplatNode', 17, 19], ['TagNode', 22, 23]]]],
     ["div(*foo id=\"x\")\n", ['Document', 0, 17, ['TagNode', 0, 16, ['SplatNode', 4, 8], ['AttributeNode', 9, 15, ['StringNode', 12, 15]]]]]
   ].each do |source, expected|
     it "preserves the node types and byte ranges for #{source.inspect}" do
@@ -60,5 +61,14 @@ RSpec.describe Slimi::Parser do
       expect(signature(result.document)).to eq(expected)
       expect(result.document.body.first.name).to eq('p') if source.start_with?('?')
     end
+  end
+
+  it 'locates an unclosed Ruby attribute before the final CRLF' do
+    error = described_class.new("p.赤[\r\n  a=(foo\r\n", filename: 'a.slim').parse.errors.fetch(0)
+
+    expect(error.error_class).to eq(Slimi::Errors::RubyAttributeClosingDelimiterNotFoundError)
+    expect(error.message).to eq('a.slim: Unclosed Ruby expression')
+    expect(error.location.start_byte_offset).to eq(16)
+    expect(error.location.end_byte_offset).to eq(16)
   end
 end
