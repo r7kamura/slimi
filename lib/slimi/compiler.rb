@@ -48,7 +48,7 @@ module Slimi
         if node.is_a?(ControlNode)
           index = visit_control(nodes, index)
         elsif node.is_a?(OutputNode)
-          with_spaces(node.whitespace_control_location&.slice.to_s) do
+          with_spaces(whitespace_markers(node)) do
             index = visit_output(nodes, index)
           end
         else

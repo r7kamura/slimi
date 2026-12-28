@@ -4,6 +4,8 @@
 
 It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run RuboCop on Slim templates. It can also render templates in the same way as Slim.
 
+See the [Slim specification](docs/slim_specification.md) for executable examples and the [syntax tree guide](docs/syntax_tree.md) for the parser API.
+
 ## Installation
 
 Install the gem and add to the application's Gemfile by executing:

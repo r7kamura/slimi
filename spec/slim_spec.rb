@@ -1,11 +1,33 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'slim'
 require_relative 'support/slim_examples'
+
+class SlimExampleScope
+  def hello_world(text = 'Hello World from @env', opts = {})
+    text += (opts.to_a * ' ') if opts.any?
+    if block_given?
+      "#{text} #{yield} #{text}"
+    else
+      text
+    end
+  end
+
+  def show_first?(show)
+    show
+  end
+
+  def shout(text = 'Hello', opts = {})
+    text += (opts.to_a * ' ') if opts.any?
+    text
+  end
+end
 
 RSpec.describe 'Slim' do
   template = Slimi::Template
-  markdown = File.read(File.expand_path('../docs/slim_specification.md', __dir__), encoding: 'UTF-8', universal_newline: true)
+  path = 'docs/slim_specification.md'
+  markdown = File.read(File.expand_path(path, File.dirname(__dir__)), encoding: 'UTF-8', universal_newline: true)
 
   def syntax_tree(node, depth = 0)
     name = node.class.name.delete_prefix('Slimi::').delete_suffix('Node')
@@ -18,7 +40,15 @@ RSpec.describe 'Slim' do
     [location.slice, location.start_byte_offset, location.end_byte_offset]
   end
 
-  SlimExamples.new(markdown).read.each do |title, blocks|
+  examples = SlimExamples.new(markdown, path:).read
+
+  it 'reads all rendering, syntax tree and diagnostic examples' do
+    expect(examples.size).to eq(110)
+    expect(examples.values.count { |blocks| blocks.key?('Syntax tree') }).to eq(27)
+    expect(examples.values.count { |blocks| blocks.key?('Parse errors') }).to eq(4)
+  end
+
+  examples.each do |title, blocks|
     context title do
       let(:slim) do
         blocks.fetch('Slim')
@@ -43,7 +73,7 @@ RSpec.describe 'Slim' do
             expect([error.line_number, error.column - 1]).to eq(blocks.fetch(:position))
           end
         end
-      else
+      elsif blocks.key?('Syntax tree')
         it 'parses the expected syntax tree without diagnostics' do
           expect(result.errors).to be_empty
           expect(syntax_tree(result.document)).to eq(blocks.fetch('Syntax tree').lines(chomp: true))
@@ -64,10 +94,37 @@ RSpec.describe 'Slim' do
             expect(ranges).to eq(blocks.fetch('Ruby ranges'))
           end
         end
+      end
 
-        it 'renders the expected HTML' do
-          html = template.new(blocks.fetch('Options')) { slim }.render(Object.new, blocks.fetch('Local variables'))
-          expect(html).to eq(blocks.fetch('HTML').delete_suffix("\n"))
+      if blocks.key?('HTML')
+        let(:expected_html) do
+          blocks.fetch('HTML').delete_suffix("\n")
+        end
+
+        let(:locals) do
+          blocks.fetch('Local variables')
+        end
+
+        let(:options) do
+          blocks.fetch('Options')
+        end
+
+        let(:scope) do
+          blocks.key?('Syntax tree') ? Object.new : SlimExampleScope.new
+        end
+
+        def render(engine)
+          engine.new(options) { slim }.render(scope, locals)
+        end
+
+        it 'renders the expected HTML with Slimi' do
+          expect(render(template).bytes).to eq(expected_html.bytes)
+        end
+
+        unless blocks.key?('Syntax tree')
+          it 'renders the expected HTML with Slim' do
+            expect(render(Slim::Template).bytes).to eq(expected_html.bytes)
+          end
         end
       end
     end
@@ -76,7 +133,7 @@ RSpec.describe 'Slim' do
   describe SlimExamples do
     let(:source) do
       <<~MARKDOWN
-        ### Inline text
+        #### Inline text
 
         Slim
 

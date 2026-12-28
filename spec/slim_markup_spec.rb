@@ -1,49 +1,10 @@
 # frozen_string_literal: true
 
 require 'slim'
-require_relative 'support/slim_examples'
 
 RSpec.describe 'Slim' do
   slimi_template = Slimi::Template
   slim_template = Slim::Template
-  markdown = File.read(File.expand_path('../docs/slim_markup.md', __dir__), encoding: 'UTF-8', universal_newline: true)
-  examples = SlimExamples.new(markdown).read
-
-  it 'reads the markup examples' do
-    expect(examples.size).to eq(13)
-  end
-
-  examples.each do |title, blocks|
-    context title.sub('slim_specification.md', 'slim_markup.md') do
-      let(:slim) do
-        blocks.fetch('Slim')
-      end
-
-      let(:locals) do
-        blocks.fetch('Local variables')
-      end
-
-      let(:options) do
-        blocks.fetch('Options')
-      end
-
-      let(:expected_html) do
-        blocks.fetch('HTML').delete_suffix("\n")
-      end
-
-      it 'renders the expected HTML' do
-        html = slimi_template.new(options) { slim }.render(Object.new, locals)
-        expect(html.bytes).to eq(expected_html.bytes)
-      end
-
-      it 'matches Slim 5.2.2 byte for byte' do
-        slimi_html = slimi_template.new(options) { slim }.render(Object.new, locals)
-        slim_html = slim_template.new(options) { slim }.render(Object.new, locals)
-        expect(slimi_html.bytes).to eq(slim_html.bytes)
-        expect(slim_html.bytes).to eq(expected_html.bytes)
-      end
-    end
-  end
 
   it 'keeps a delimited attribute and a following Ruby attribute on a JavaScript block' do
     source = "javascript[type=\"module\"] id=(1 + 1):\n  foo\n"

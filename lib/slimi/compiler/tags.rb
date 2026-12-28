@@ -11,8 +11,11 @@ module Slimi
       private
 
       def visit_tag(node)
-        markers = node.whitespace_control_location&.slice.to_s + inline_output(node)&.whitespace_control_location&.slice.to_s
-        with_spaces(markers) { render_tag(node) }
+        with_spaces(whitespace_markers(node) + whitespace_markers(inline_output(node))) { render_tag(node) }
+      end
+
+      def whitespace_markers(node)
+        node&.whitespace_control_location&.slice.to_s
       end
 
       def render_tag(node)
