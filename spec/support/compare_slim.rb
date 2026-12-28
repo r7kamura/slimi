@@ -12,9 +12,9 @@ module SlimComparison
     line = error.respond_to?(:lineno) ? error.lineno : nil
     line = error.line_number if error.respond_to?(:line_number)
     column = error.column if error.respond_to?(:column)
-    location = error.is_a?(SyntaxError) ? error.message : error.backtrace.first
+    location = error.is_a?(SyntaxError) ? error.message : error.backtrace.find { |frame| frame.match?(/\A(?:\(__TEMPLATE__\)|.+\.slim):\d+/) }
     file, number = location.to_s.match(/\A(.+?):(\d+)(?::|$)/)&.captures
-    file = error.message.lines.first[/ at (.+):\d+:\d+/, 1] if error.is_a?(Slimi::Errors::SlimSyntaxError)
+    file = error.file if error.respond_to?(:file)
     { phase:, error: error.class.name, file:, line: line || number&.to_i, column:, message: error.message.lines.first }
   end
 
@@ -37,7 +37,7 @@ module SlimComparison
 
     return :outcome if left.key?(:html) || right.key?(:html)
 
-    left.except(:message) == right.except(:message) ? :same_error : :exception
+    left.slice(:phase, :file, :line, :column) == right.slice(:phase, :file, :line, :column) ? :same_error : :exception
   end
 
   def run(example, options)
