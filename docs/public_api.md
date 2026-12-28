@@ -41,9 +41,9 @@ The initial defaults are `tabsize: 4`, matching pairs `()`, `[]` and `{}` for `a
 
 Start with `Document#body`. All class names below are relative to `Slimi`.
 
-- Read `Node#location`, `slice` and `children`. Use `each_child` for direct children or `each_descendant` for depth-first traversal. Both return an Enumerator without a block. The optional `type:` filter selects matches and lets traversal continue through unmatched ancestors.
+- Read `Node#location`, `slice` and `children`. Use `each_child` for direct children in source order or `each_descendant` for depth-first preorder, excluding the receiver. Both return an Enumerator without a block and the receiver with a block. The optional `type:` class or module selects matches and lets traversal continue through unmatched ancestors.
 - Read `TagNode#name`, `attributes` and `body`. Traversal visits attributes before the body. A parent's location can exclude its children.
-- Read `body` on `ControlNode` and `OutputNode`. You can also identify `SlimCommentNode` and `EmbeddedRubyNode` by type. Both `ScriptNode` and `RubyExpressionNode` include `RubyNode`. Expect new node types in future versions.
+- Read `body`, `operator` and `operator_location` on `ControlNode` and `OutputNode`. You can also identify `SlimCommentNode` and `EmbeddedRubyNode` by type. Both `ScriptNode` and `RubyExpressionNode` include `RubyNode`. Expect new node types in future versions.
 - For a `RubyNode`, use `ruby_source` for processed Ruby and `content_location.slice` for the original text. For example, the output in `p = user.name` includes the operator in its node slice. Its content slice is `user.name`. Use the location's end offset even when processed Ruby has a different length.
 
 `Location#source.text` preserves the input, including LF, CRLF and lone CR. `slice` returns the original span. End positions are exclusive.

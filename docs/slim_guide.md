@@ -1159,7 +1159,7 @@ Output
 user.name
 ```
 
-As in Hamli, `children` returns an array of direct children in source order. Tags visit attributes before the body. `each_child` visits direct children and `each_descendant` visits all descendants in depth-first preorder, excluding the receiver. Both methods return an enumerator without a block and the receiver with a block. The optional `type:` class or module filters what they yield. Traversal continues through nonmatching ancestors.
+See the [public API](public_api.md#reading-the-syntax-tree) for traversal order, filters and offset units.
 
 Use `Slimi::RubyNode` to collect Ruby expressions, including those in attributes and interpolations. Read the original text from `content_location`. The parser may join lines or remove indentation in `ruby_source`.
 
@@ -1170,9 +1170,9 @@ result.document.each_descendant(type: Slimi::RubyNode) do |node|
 end
 ```
 
-For `= user.name`, Slimi's output node spans `= user.name`, while Hamli's script location spans `user.name`. For both control and output nodes, use `operator_location` for the marker and `content_location` for the Ruby. Offsets start at zero and exclude the end. Pair `start_character_offset...end_character_offset` with `String#[]` and `start_byte_offset...end_byte_offset` with `String#byteslice`.
+For control and output nodes, use `operator_location` for the marker and `content_location` for the Ruby. Pair `start_character_offset...end_character_offset` with `String#[]` and `start_byte_offset...end_byte_offset` with `String#byteslice`.
 
-Only apply corrections after a successful parse, even if a document is available. When formatting diagnostics yourself, use `detail` and `filename` separately to avoid repeating the filename.
+Only apply corrections after a successful parse. When formatting diagnostics yourself, use `detail` and `filename` separately to avoid repeating the filename.
 
 <a name="errors"></a>
 
