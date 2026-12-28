@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'slimi/parser_helpers'
+require 'slimi'
 
 module Slimi
   class AttributeParser

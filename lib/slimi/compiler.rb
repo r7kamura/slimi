@@ -1,16 +1,6 @@
 # frozen_string_literal: true
 
 require 'slimi'
-require 'slimi/attribute_compiler'
-require 'slimi/control_compiler'
-require 'slimi/generator'
-require 'slimi/markup_compiler'
-require 'slimi/partial'
-require 'slimi/smart_text'
-require 'slimi/template_error'
-require 'slimi/text_indent'
-require 'slimi/translation'
-require 'slimi/unsupported_feature_error'
 
 module Slimi
   class Compiler

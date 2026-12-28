@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'cgi/escape'
-require 'slimi/errors'
+require 'slimi'
 
 module Slimi
   class AttributeRenderer

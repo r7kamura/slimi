@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'slimi/template_compilation'
+require 'slimi'
 
 module Slimi
   # Render Slim template in response to requests from Rails.

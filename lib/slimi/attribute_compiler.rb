@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'slimi/attribute_renderer'
+require 'slimi'
 
 module Slimi
   class AttributeCompiler

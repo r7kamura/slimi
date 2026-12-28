@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-require 'slimi/attribute_renderer'
-require 'slimi/pretty_printer'
-require 'slimi/rails_output'
-require 'slimi/string_output'
+require 'slimi'
 
 module Slimi
   class Generator

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require 'slimi'
-require 'slimi/template_compilation'
-require 'slimi/template_line_map'
 require 'tilt'
 
 module Slimi

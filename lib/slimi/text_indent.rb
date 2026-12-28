@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'slimi/indentation'
+require 'slimi'
 
 module Slimi
   class TextIndent
