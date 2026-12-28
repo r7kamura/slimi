@@ -133,7 +133,8 @@ module Slimi
       end
     end
 
-    def initialize
+    def initialize(options = {})
+      @options = options
       @source = +''
       @tag_index = 0
     end
@@ -151,18 +152,22 @@ module Slimi
       ruby("#{@attributes_name} = ::Slimi::Generator::DynamicTagAttributes.new")
       yield
       ruby("#{@attributes_name}.with_tag_name(#{default_tag.dump}) do |#{name}|")
-      ruby("#{@buffer_name} << '<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      append("+'<' << #{name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       name
     end
 
     def close_dynamic_tag(name)
-      ruby("#{@buffer_name} << '</' << #{name} << '>'")
+      append("+'</' << #{name} << '>'")
     end
 
-    def generate(template)
+    def generate(template, &)
       @prefix = unused_prefix(template)
       @buffer_name = "#{@prefix}buffer"
       @attributes_name = "#{@prefix}attributes"
+      generate_body(&)
+    end
+
+    def generate_body
       ruby("#{@buffer_name} = +''")
       yield
       ruby(@buffer_name)
@@ -172,19 +177,23 @@ module Slimi
       @source << source << "\n"
     end
 
+    def append(expression)
+      ruby("#{@buffer_name} << #{expression}")
+    end
+
     def text(value)
-      ruby("#{@buffer_name} << #{value.dump}")
+      append(value.dump)
     end
 
     def escaped(expression)
-      ruby("#{@buffer_name} << ::CGI.escapeHTML((#{expression}\n).to_s)")
+      append("::CGI.escapeHTML((#{expression}\n).to_s)")
     end
 
     def collect_attributes(sort_attrs:)
       @collecting_attributes = true
       ruby("#{@attributes_name} = ::Slimi::Generator::Attributes.new")
       yield
-      ruby("#{@buffer_name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
       @collecting_attributes = false
     end
 
@@ -207,13 +216,13 @@ module Slimi
     def dynamic_attribute(name, expression)
       return ruby("#{@attributes_name}.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
 
-      ruby("#{@buffer_name} << ::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
+      append("::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
     end
 
     def collect_splat_attributes(sort_attrs:)
       ruby("#{@attributes_name} = ::Slimi::Generator::SplatAttributes.new")
       yield
-      ruby("#{@buffer_name} << #{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
+      append("#{@attributes_name}.render(sort_attrs: #{sort_attrs ? 'true' : 'false'})")
     end
 
     def splat_static_attribute(name, value, escape: true)
@@ -233,7 +242,7 @@ module Slimi
     end
 
     def raw(expression)
-      ruby("#{@buffer_name} << (#{expression}\n).to_s")
+      append("(#{expression}\n).to_s")
     end
 
     private

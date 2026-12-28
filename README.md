@@ -22,29 +22,24 @@ gem install slimi
 
 ### Parser
 
-`Slimi::Parser` converts a Slim template into a [Temple](https://github.com/judofyr/temple) expression.
+Use `Slimi.parse` to inspect a typed syntax tree and diagnostics.
 
 ```ruby
 require 'slimi'
 
-source = "p = user.name\n"
-pp Slimi::Parser.new.call(source)
+result = Slimi.parse("p = user.name\n")
+output = result.document.each_descendant(type: Slimi::OutputNode).first
+output.content_location.slice # => "user.name"
 ```
+
+### Rendering
+
+`Slimi::Engine.new(options).call(source)` returns Ruby source. The compiler visits the parsed document and uses a generator to emit the rendering code. Unsupported constructs raise `Slimi::UnsupportedFeatureError`.
 
 ```ruby
-[:multi,
- [:html,
-  :tag,
-  "p",
-  [:html, :attrs],
-  [:slimi,
-   :position,
-   4,
-   13,
-   [:slimi, :output, true, "user.name", [:multi, [:newline]]]]]]
+ruby = Slimi::Engine.new.call('p = 1 + 1')
+eval(ruby) # => "<p>2</p>"
 ```
-
-`[:slimi, :position, 4, 13, ...]` means that the Ruby code is at `source[4...13]`.
 
 ### Syntax errors
 
@@ -52,7 +47,7 @@ Syntax errors have the line number and the column.
 
 ```ruby
 begin
-  Slimi::Parser.new(file: 'example.slim').call(<<~SLIM)
+  Slimi::Engine.new(file: 'example.slim').call(<<~SLIM)
     div
         p a
       p b
@@ -83,18 +78,17 @@ $ echo 'p = 1 + 1' | slimi render
 | --------------- | ----------------- |
 | `slimi compile` | Ruby              |
 | `slimi erb`     | ERB               |
-| `slimi parse`   | Temple expression |
+| `slimi parse`   | Typed syntax tree |
 | `slimi render`  | HTML              |
 
 ### Rails
 
-Just add `slimi` to your Gemfile, and `app/views/**/*.slim` are rendered by Slimi. `config.action_view.annotate_rendered_view_with_filenames` is also supported.
+The Railtie registers a handler for `.slim` templates. Rails output buffers, HTML safety and template annotations are still being migrated.
 
 ## Differences from Slim
 
 The following features of Slim are not supported:
 
-- Dynamic tags (e.g. `*{ tag: 'a' }`)
 - Include partials
 - Translator/I18n
 - Logic-less mode

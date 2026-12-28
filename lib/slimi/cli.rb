@@ -19,11 +19,13 @@ module Slimi
       puts expression
     end
 
-    desc 'parse', 'Convert Slim into Temple expression'
+    desc 'parse', 'Convert Slim into typed syntax tree'
     def parse
       slim = $stdin.read
-      expression = LegacyParser.new.call(slim)
-      pp expression
+      result = Slimi.parse(slim)
+      raise TemplateError, result.errors.first unless result.success?
+
+      pp result.document
     end
 
     desc 'render', 'Convert Slim into HTML'

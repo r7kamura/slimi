@@ -49,9 +49,9 @@ module Slimi
       location(start) if @scanner.skip(pattern)
     end
 
-    def error(message, offset = @scanner.pos)
+    def error(message, offset = @scanner.pos, error_class: nil)
       message = "#{@filename}: #{message}" if @filename
-      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), message)])
+      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), message, error_class:)])
     end
 
     def finish_line
@@ -64,7 +64,7 @@ module Slimi
       return body if indent <= parent
 
       body << tree while @scanner.indent == indent
-      error('Inconsistent indentation') if @scanner.indent > parent
+      error('Inconsistent indentation', error_class: Errors::MalformedIndentationError) if @scanner.indent > parent
       body
     end
 
@@ -167,7 +167,7 @@ module Slimi
       elsif @scanner.match?(SPLAT)
         name = @default_tag
       else
-        name_location = token(TAG) || error('Unknown line indicator')
+        name_location = token(TAG) || error('Unknown line indicator', error_class: Errors::UnknownLineIndicatorError)
         name = name_location.slice
       end
       attributes = shortcuts
@@ -228,7 +228,7 @@ module Slimi
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
           attributes << attribute(name, closing || terminator)
         elsif closing
-          error("Expected attribute or #{closing}", attribute_error_offset)
+          error("Expected attribute or #{closing}", attribute_error_offset, error_class: Errors::AttributeClosingDelimiterNotFoundError)
         else
           @scanner.pos = previous
           return
@@ -261,7 +261,7 @@ module Slimi
 
     def ruby_value(closing)
       start = @scanner.pos
-      error('Expected Ruby expression') unless @ruby.attribute(closing) && @scanner.pos > start
+      error('Expected Ruby expression', error_class: Errors::InvalidEmptyAttributeError) unless @ruby.attribute(closing) && @scanner.pos > start
       location(start)
     end
 
@@ -274,7 +274,7 @@ module Slimi
       start = @scanner.pos
       quote = @scanner.getch
       parts = fragments(quote:, limit: @source.text.bytesize)
-      error('Unclosed attribute string', last_attribute_line_start) unless @scanner.skip(quote)
+      error('Unclosed attribute string', last_attribute_line_start, error_class: Errors::UnexpectedEosError) unless @scanner.skip(quote)
       parts ? InterpolatedStringNode.new(location(start), parts) : StringNode.new(location(start))
     end
 

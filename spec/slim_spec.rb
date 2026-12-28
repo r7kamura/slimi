@@ -66,17 +66,9 @@ RSpec.describe 'Slim' do
           end
         end
 
-        if blocks.key?('Legacy rendering')
-          it 'records the legacy rendering error' do
-            expect { template.new(blocks.fetch('Options')) { slim }.render(Object.new, blocks.fetch('Local variables')) }.to raise_error(Slimi::Errors::SlimSyntaxError) do |error|
-              expect(error.class.name.delete_prefix('Slimi::Errors::')).to eq(blocks.fetch('Legacy rendering').chomp)
-            end
-          end
-        else
-          it 'renders the expected HTML' do
-            html = template.new(blocks.fetch('Options')) { slim }.render(Object.new, blocks.fetch('Local variables'))
-            expect(html).to eq(blocks.fetch('HTML').delete_suffix("\n"))
-          end
+        it 'renders the expected HTML' do
+          html = template.new(blocks.fetch('Options')) { slim }.render(Object.new, blocks.fetch('Local variables'))
+          expect(html).to eq(blocks.fetch('HTML').delete_suffix("\n"))
         end
       end
     end

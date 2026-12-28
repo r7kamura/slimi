@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Slimi::LegacyParser do
+RSpec.describe Slimi::Engine do
   describe '#call' do
     [
       ['p a="', 1, 6],
