@@ -11,10 +11,17 @@ Slimi maintains the following behavior across 1.x releases. See the [Slim guide]
 
 Recompile cached templates when upgrading Slimi. Generated Ruby can call internal helpers. Its text, variable names, line layout and reuse across versions are outside the guarantee.
 
+## Upgrading from 0.11
+
+- Replace `Slimi::Parser.new(file: path).call(text)` with `result = Slimi.parse(text, filename: path)`. Check `result.success?` before reading `result.document`. On failure, inspect `result.errors`.
+- Replace Temple array indexing with `each_child` and checks for node classes such as `Slimi::OutputNode`. For embedded Ruby, use `content_location` and zero-based character columns when indexing a Ruby String.
+- Replace `Slimi::Engine.new.call(text)` with `Slimi.compile(text)` and recompile cached templates. Port custom Temple filters separately.
+- To render through Tilt, install the `tilt` gem and require `slimi/tilt`.
+
 ## Rendering
 
 - With the `tilt` gem installed, `require 'slimi/tilt'`. Use `Slimi::Template.new(path)` or supply the source in a block. Call `render(scope, locals)` to get the rendered string. `Tilt['slimi']` provides the same template class. Slimi also registers `slim`. Other engines may compete for that extension.
-- Load Slimi after `Rails::Railtie` for automatic registration of the `.slim` Action View handler. Rails rendering preserves HTML safety, escaping, buffered and streamed output, HTML filename annotations and template error lines.
+- Load Slimi after `Rails::Railtie` for automatic registration of the `.slim` Action View handler. Rails rendering preserves HTML safety, escaping, buffered and streamed output and HTML filename annotations. The handler reports Slim syntax errors at their template locations.
 
 ```ruby
 require 'slimi/tilt'
@@ -64,7 +71,7 @@ Columns start at the line boundary. Offsets start at the beginning of the input.
 - Compilation raises `TemplateError` for a parse failure. Read the original diagnostic through `diagnostic`.
 - Tilt and the Rails handler convert that exception to `Parser::SyntaxError`, keeping the `TemplateError` as `cause` and the file and line in the first backtrace frame. The converted `line` omits the line ending and is empty for `Errors::UnexpectedEosError`.
 - Rescue either form with `Errors::SlimSyntaxError`. Both expose `file`, `line_number` (alias `lineno`), `column`, `line` (source text) and `error`. For `"div\n  $"`, the error is on line 2 at character column 2.
-- `Errors::BaseError` covers these syntax errors, `Errors::CompileError` (such as missing includes) and `Errors::RenderError` (such as invalid attributes). Ruby syntax and runtime exceptions can propagate separately.
+- `Errors::BaseError` covers these syntax errors, `Errors::CompileError` (such as missing includes) and `Errors::RenderError` (such as invalid attributes). Ruby syntax and runtime exceptions can propagate separately. In Rails, their line numbers may refer to the generated Ruby source.
 
 ## Implementation details
 

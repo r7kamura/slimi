@@ -2,7 +2,7 @@
 
 This specification describes how Slimi parses and renders Slim templates. See the [Slim guide](slim_guide.md) for a walkthrough.
 
-Each example shows the Slim source, its syntax tree and the rendered HTML. Two spaces in the tree mark one level of nesting. In syntax errors, 👉👈 marks the position where parsing fails. The [test suite](../spec/slim_spec.rb) checks the examples, including whitespace and [source ranges](#reading-the-examples).
+Each example shows the Slim source, its syntax tree and the rendered HTML. Two spaces in the tree mark one level of nesting. In syntax errors, 👉👈 marks the position where parsing fails. The [test suite](https://github.com/r7kamura/slimi/blob/11ab39a212320fd64402686da27e4f265bd33b3f/spec/slim_spec.rb) checks the examples, including whitespace and [source ranges](#reading-the-examples).
 
 ## Elements
 
@@ -1354,7 +1354,7 @@ Last&#39;</p>
 
 ### Method calls
 
-The [example scope](../spec/slim_spec.rb) defines the helpers used here. A postfix `if` can suppress the call while leaving the surrounding tag in place.
+The [example scope](https://github.com/r7kamura/slimi/blob/11ab39a212320fd64402686da27e4f265bd33b3f/spec/slim_spec.rb) defines the helpers used here. A postfix `if` can suppress the call while leaving the surrounding tag in place.
 
 #### Calling hello_world with no arguments
 
@@ -3239,7 +3239,11 @@ Slim 5.2.2 HTML (JSON)
 
 ## Embedded code
 
-The `enable_engines`, `disable_engines` and `js_wrapper` options affect embedded output. A disabled engine raises an error. The `markdown:` engine requires a Tilt Markdown engine and rejects interpolation. Unsupported engines such as `coffee:` and `sass:` cause parse errors.
+The `enable_engines`, `disable_engines` and `js_wrapper` options affect embedded output. A disabled engine raises `Slimi::Errors::CompileError`.
+
+Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. Compilation requires Tilt and the corresponding converter. If either is unavailable, compilation raises `Slimi::Errors::CompileError`.
+
+For Markdown, Slimi replaces interpolations with placeholders before conversion. The converter must preserve them so that Slimi can insert the expression values at render time. Slimi wraps CoffeeScript output in `script` and Sass and SCSS output in `style`.
 
 ### JavaScript
 
@@ -3610,15 +3614,17 @@ The Diagnostic block gives the message from `Slimi.parse`. The Parse errors bloc
 
 ## Compatibility with Slim
 
-Compatibility covers syntax, byte-for-byte rendered output and whether and where invalid input fails. Exception names, inheritance, rescue clauses written for Slim and message wording are outside this scope.
+The historical comparisons below do not establish parity for all templates. They cover syntax, byte-for-byte rendered output and whether and where invalid input fails. Exception names, inheritance, rescue clauses written for Slim and message wording are outside this scope.
 
 Slimi at [e69018a](https://github.com/r7kamura/slimi/tree/e69018a248bfb2cca316933075b9bac853767fc7) was compared with Slim 5.2.2 separately from the examples above. All 460 HTML results in the default comparison matched byte for byte, including whitespace, attribute order and escaping. No upstream bug exemptions were used.
 
-This comparison predates the removal of the CLI, ERB conversion and global settings. It covered Rails and Tilt as well as the [extensions](slim_guide.md#9-extensions).
+This comparison predates the removal of the CLI and ERB conversion. It covered Rails and Tilt as well as the [extensions](slim_guide.md#9-extensions).
+
+Rails and Tilt still read `Slimi::Parser.options`. Pass options explicitly to `Slimi.parse` and `Slimi.compile`.
 
 ### Known differences
 
-See [Line endings](#line-endings) for the difference in handling a lone carriage return.
+See [Line endings](#line-endings) for the difference in handling a lone carriage return. Complex Ruby expressions such as regular expressions containing braces can confuse interpolation scanning.
 
 The default comparison found matching failure stages and template positions. For expanded attributes the comparison uses the template frame, since internal helper frames differ. The two engines raised their own exception classes for 28 syntax errors and one invalid attribute name. See [error handling](slim_guide.md#11-errors).
 

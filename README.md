@@ -4,15 +4,15 @@ Slimi is a [Slim](https://github.com/slim-template/slim) parser and compiler for
 
 ## Installation
 
-Add Slimi to your Gemfile:
+Slimi 1.x requires Ruby 3.3 or later. Add Slimi to your Gemfile:
 
 ```ruby
-gem 'slimi'
+gem 'slimi', '~> 1.0'
 ```
 
 ## Usage
 
-In Rails, Slimi automatically renders `.slim` views.
+Load Slimi after `Rails::Railtie` to register the `.slim` view handler. See [Upgrading from 0.11](docs/public_api.md#upgrading-from-011) if you use the old parser or engine.
 
 ```slim
 / app/views/posts/show.html.slim
@@ -46,7 +46,7 @@ This simplified tree covers the example above starting at `article`.
                         └── "@post.body"
 ```
 
-Slimi tracks the source location of each node. [rubocop-slim](https://github.com/r7kamura/rubocop-slim) uses these locations to inspect and autocorrect Ruby code in Slim templates.
+Slimi tracks the source location of each node. Tools can use these locations to inspect and autocorrect Ruby code in Slim templates.
 
 ## Performance
 

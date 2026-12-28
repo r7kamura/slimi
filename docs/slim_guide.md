@@ -987,6 +987,8 @@ Second</pre>
 
 ## 7 Embedded code
 
+Slimi parses `asciidoc:`, `coffee:`, `markdown:`, `rdoc:`, `sass:`, `scss:` and `textile:` without loading converters. To compile these blocks, install Tilt and a converter for each engine you use. A missing converter raises `Slimi::Errors::CompileError`. For Markdown interpolation, choose a converter that preserves the interpolation placeholders.
+
 ### 7.1 Ruby
 
 Use `ruby:` to run several lines of Ruby. The following paragraph prints the result.
@@ -1116,7 +1118,7 @@ Pass options to `Slimi.compile` for each template.
 | Smart text | `smart_text: true` |
 | Translation | `tr: true, tr_fn: '::Slimi::Translator.i18n_text'` |
 
-For translation, load I18n and require `slimi/translator`. For `markdown:` and `asciidoc:`, install Tilt and the corresponding converter.
+For translation, load I18n and require `slimi/translator`.
 
 ### 9.1 Smart text
 

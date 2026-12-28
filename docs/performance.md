@@ -1,10 +1,10 @@
 # Performance
 
-These benchmarks compare Slimi 1.0.0 with Slim 5.2.2 on eight [sample templates](../benchmark/templates).
+These benchmarks compare Slimi 1.0.0 with Slim 5.2.2 on eight [sample templates](https://github.com/r7kamura/slimi/tree/11ab39a212320fd64402686da27e4f265bd33b3f/benchmark/templates).
 
 Each bar shows Slimi's throughput relative to Slim (1.00×) with the same YJIT setting for both engines. Each chart has its own scale. Expand the tables for operations per second.
 
-On the [three-post index](../benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 11.94 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.47 times as many pages per second. The render benchmark excludes Rails request handling.
+On the [three-post index](https://github.com/r7kamura/slimi/blob/11ab39a212320fd64402686da27e4f265bd33b3f/benchmark/templates/typical.slim) with YJIT enabled, Slimi compiled 11.94 times as many templates per second as Slim. When reusing compiled code, Slimi rendered 1.47 times as many pages per second. The render benchmark excludes Rails request handling.
 
 ## Parse
 
@@ -170,7 +170,7 @@ With YJIT enabled, the two engines rendered `control_flow` at about the same rat
 
 We repeated the full compile benchmark with YJIT enabled because throughput varied widely for `interpolation` and `whitespace`. The compile table and charts use the second run for YJIT on.
 
-The repository, templates and gems were on the Linux filesystem. Both engines used their default options. The [scripts](../benchmark/README.md) read the templates before timing. Ratios use the rates reported by benchmark-ips before rounding to whole operations per second. Small differences can change direction across runs.
+The repository, templates and gems were on the Linux filesystem. Both engines used their default options. The [scripts](https://github.com/r7kamura/slimi/blob/11ab39a212320fd64402686da27e4f265bd33b3f/benchmark/README.md) read the templates before timing. Ratios use the rates reported by benchmark-ips before rounding to whole operations per second. Small differences can change direction across runs.
 
 To repeat the comparison, run these commands from the repository root with Ruby 4.0.10 and YJIT support.
 

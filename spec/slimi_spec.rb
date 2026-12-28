@@ -13,10 +13,18 @@ RSpec.describe Slimi do
     {}
   end
 
-  it 'packages only the runtime files, license, readme and version' do
+  it 'packages only the runtime files, documentation, license and version' do
     specification = Gem::Specification.load(File.expand_path('../slimi.gemspec', __dir__))
 
-    expect(specification.files).to match_array(%w[LICENSE.txt README.md VERSION] + Dir['lib/**/*.rb'])
+    expect(specification.files).to match_array(%w[
+      LICENSE.txt
+      README.md
+      VERSION
+      docs/performance.md
+      docs/public_api.md
+      docs/slim_guide.md
+      docs/slim_specification.md
+    ] + Dir['lib/**/*.rb'])
   end
 
   it 'does not expose the legacy Range class' do
