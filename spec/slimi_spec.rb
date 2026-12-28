@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
-require 'temple'
-
 RSpec.describe Slimi do
   subject do
     template.new(template_options) { source }.render
   end
 
   let(:template) do
-    Temple::Templates::Tilt(Slimi::Engine, register_as: 'slimi')
+    Slimi::Template
   end
 
   let(:template_options) do

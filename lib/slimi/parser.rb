@@ -49,9 +49,9 @@ module Slimi
       location(start) if @scanner.skip(pattern)
     end
 
-    def error(message, offset = @scanner.pos)
+    def error(message, offset = @scanner.pos, error_class: nil)
       message = "#{@filename}: #{message}" if @filename
-      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), message)])
+      throw :syntax_error, ParseResult.new(errors: [Diagnostic.new(location(offset, offset), message, error_class:)])
     end
 
     def finish_line
@@ -64,7 +64,7 @@ module Slimi
       return body if indent <= parent
 
       body << tree while @scanner.indent == indent
-      error('Inconsistent indentation') if @scanner.indent > parent
+      error('Inconsistent indentation', error_class: Errors::MalformedIndentationError) if @scanner.indent > parent
       body
     end
 
@@ -80,7 +80,7 @@ module Slimi
         condition = @scanner[1].strip
         HtmlCommentNode.new(location(start), nested_body, condition:)
       elsif @scanner.skip('/!')
-        @scanner.skip(/[ \t]*/)
+        @scanner.skip(' ')
         HtmlCommentNode.new(location(start), [text])
       elsif @scanner.skip('/')
         SlimCommentNode.new(location(start, @scanner.scan_block))
@@ -90,27 +90,37 @@ module Slimi
         node = DoctypeNode.new(location(start), type)
         finish_line
         node
-      elsif @scanner.skip(/(ruby|javascript|css|markdown):(?=\s|\z)/)
+      elsif @scanner.skip(/(ruby|javascript|css|markdown)[ \t]*:/)
         embedded(start, @scanner[1])
-      elsif @scanner.skip(javascript_attribute_header)
-        javascript(start)
+      elsif (name = embedded_attribute_header)
+        embedded_with_attributes(start, name)
       else
         tag
       end
     end
 
-    def javascript_attribute_header
-      /javascript(?=(?:[ \t]|#{@opening.source})[^\r\n]*:)/
+    def embedded_attribute_header
+      pattern = /(ruby|javascript|css|markdown)(?=(?:[ \t]|#{@opening.source})[^\r\n]*:)/
+      @scanner.skip(pattern) && @scanner[1]
     end
 
-    def javascript(start)
+    def embedded_with_attributes(start, name)
       attributes = []
-      parse_attributes(attributes, terminator: /:(?=\s|\z)/)
+      parse_embedded_attributes(attributes)
       @scanner.skip(/[ \t]*/)
-      return embedded(start, 'javascript', attributes) if attributes.any? && @scanner.skip(/:(?=\s|\z)/)
+      return embedded(start, name, attributes) if attributes.any? && @scanner.skip(':')
 
       @scanner.pos = start
       tag
+    end
+
+    def parse_embedded_attributes(attributes)
+      loop do
+        previous = @scanner.pos
+        parse_attributes(attributes, terminator: /:(?=\s|\z)/)
+        break if @scanner.pos == previous
+        break unless @scanner.match?(/[ \t]+(?:#{@attribute_name}|#{@opening.source}|\*)/)
+      end
     end
 
     def embedded(start, name, attributes = [])
@@ -127,14 +137,9 @@ module Slimi
     end
 
     def embedded_body(name, content)
-      case name
-      when 'javascript'
-        text_node(content)
-      when 'ruby'
-        EmbeddedRubyNode.new(content)
-      else
-        TextNode.new(content)
-      end
+      return EmbeddedRubyNode.new(content) if name == 'ruby'
+
+      text_node(content)
     end
 
     def nested_body
@@ -167,7 +172,7 @@ module Slimi
       elsif @scanner.match?(SPLAT)
         name = @default_tag
       else
-        name_location = token(TAG) || error('Unknown line indicator')
+        name_location = token(TAG) || error('Unknown line indicator', error_class: Errors::UnknownLineIndicatorError)
         name = name_location.slice
       end
       attributes = shortcuts
@@ -228,7 +233,7 @@ module Slimi
         elsif (name = token(@attribute_name)) && (closing || @scanner.match?(/[ \t]*=/))
           attributes << attribute(name, closing || terminator)
         elsif closing
-          error("Expected attribute or #{closing}", attribute_error_offset)
+          error("Expected attribute or #{closing}", attribute_error_offset, error_class: Errors::AttributeClosingDelimiterNotFoundError)
         else
           @scanner.pos = previous
           return
@@ -261,7 +266,7 @@ module Slimi
 
     def ruby_value(closing)
       start = @scanner.pos
-      error('Expected Ruby expression') unless @ruby.attribute(closing) && @scanner.pos > start
+      error('Expected Ruby expression', error_class: Errors::InvalidEmptyAttributeError) unless @ruby.attribute(closing) && @scanner.pos > start
       location(start)
     end
 
@@ -274,7 +279,7 @@ module Slimi
       start = @scanner.pos
       quote = @scanner.getch
       parts = fragments(quote:, limit: @source.text.bytesize)
-      error('Unclosed attribute string', last_attribute_line_start) unless @scanner.skip(quote)
+      error('Unclosed attribute string', last_attribute_line_start, error_class: Errors::UnexpectedEosError) unless @scanner.skip(quote)
       parts ? InterpolatedStringNode.new(location(start), parts) : StringNode.new(location(start))
     end
 

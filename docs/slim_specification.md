@@ -4,9 +4,9 @@ Run `bundle exec rspec spec/slim_spec.rb` to check these examples. Each level-th
 
 The renderer receives the final newline of each Slim block. The HTML block's last newline closes the line before the fence. All other whitespace must match exactly.
 
-The renderer uses LegacyParser. Parse errors name its exception within `Slimi::Errors`. Diagnostic gives the single message expected from `Slimi.parse`. Both use the same position marked by 👉👈, removed before parsing. Lines start at one and character columns at zero. Legacy exceptions count columns from one, so the test subtracts one. Diagnostics must have zero width at the marker.
+Engine compiles the typed syntax tree returned by Slimi.parse. Parse errors name its exception within `Slimi::Errors`. Diagnostic gives the single message expected from `Slimi.parse`. Both use the same position marked by 👉👈, removed before parsing. Lines start at one and character columns at zero. Engine exceptions count columns from one, so the test subtracts one. Diagnostics must have zero width at the marker.
 
-HTML is the expected language result. Most examples check it with the LegacyParser renderer. When Legacy rendering is present, that renderer must raise the named exception within `Slimi::Errors`. The HTML block still records the language result.
+Every successful parse checks the rendered HTML. Legacy rendering records the historical error for comparison.
 
 Each successful parse must match the entire Syntax tree. Two spaces indicate one level of nesting. Names omit the Slimi namespace and Node suffix. Tags show their name. Other children show their source slice as a JSON string.
 

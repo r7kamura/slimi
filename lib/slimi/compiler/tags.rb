@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require 'slimi/compiler/attributes'
+require 'slimi/compiler/text_indent'
+
+module Slimi
+  class Compiler
+    module Tags
+      include Attributes
+
+      private
+
+      def visit_tag(node)
+        markers = node.whitespace_control_location&.slice.to_s + inline_output(node)&.whitespace_control_location&.slice.to_s
+        with_spaces(markers) { render_tag(node) }
+      end
+
+      def render_tag(node)
+        @generator.before_tag(node.name)
+        if node.implicit? && node.attributes.first.is_a?(SplatNode)
+          visit_dynamic_tag(node)
+        else
+          @generator.text("<#{node.name}")
+          visit_attributes(node.attributes)
+          visit_tag_body(node) { @generator.text("</#{node.name}>") }
+        end
+      end
+
+      def visit_dynamic_tag(node)
+        name = @generator.open_dynamic_tag(node.name, sort_attrs: @sort_attrs) do
+          node.attributes.each { |attribute| visit_splat_attribute(attribute) }
+        end
+        visit_tag_body(node) { @generator.close_dynamic_tag(name) }
+        @generator.ruby('end')
+      end
+
+      def visit_tag_body(node)
+        if node.self_closing? || (node.body.empty? && VOID_ELEMENTS.include?(node.name))
+          @generator.text(html_format == :html ? '>' : ' />')
+          return
+        end
+
+        @generator.text('>')
+        @generator.enter_tag(node.name)
+        if inline_output(node)
+          visit_output(node.body, 0)
+        else
+          visit_body(node.body)
+        end
+        @generator.leave_tag(node.name, empty: node.body.all?(SlimCommentNode))
+        yield
+      end
+
+      def with_spaces(markers)
+        @generator.content(' ') if markers.include?('<')
+        yield
+        @generator.content(' ') if markers.include?('>')
+      end
+
+      def inline_output(node)
+        first = node.body.first
+        first if first.is_a?(OutputNode) && first.location.start_line == node.location.end_line
+      end
+
+      def visit_text(node)
+        markers = text_markers(node)
+        with_spaces(node.operator == "'" ? "#{markers}>" : markers) do
+          render_text(node, markers)
+        end
+      end
+
+      def text_markers(node)
+        return '' unless node.operator_location&.end_byte_offset == node.content_location.start_byte_offset
+
+        node.content_location.slice[/\A[<>]{1,2}(?= |\r|$)/].to_s
+      end
+
+      def render_text(node, markers)
+        indent = TextIndent.new(node, markers)
+        parts = node.is_a?(InterpolatedTextNode) ? node.body : [node]
+        parts.each do |part|
+          if part.is_a?(InterpolationNode)
+            visit(part)
+          else
+            @generator.content(unescape_interpolation(indent.normalize(part.content_location.slice)))
+          end
+        end
+      end
+    end
+  end
+end

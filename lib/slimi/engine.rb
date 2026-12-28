@@ -1,41 +1,37 @@
 # frozen_string_literal: true
 
-require 'temple'
+require 'slimi'
+require 'slimi/compiler'
 
 module Slimi
-  # Convert Slim into Ruby.
-  class Engine < ::Temple::Engine
-    define_options(
-      attr_quote: '"',
-      default_tag: 'div',
-      format: :xhtml,
-      generator: ::Temple::Generators::StringBuffer,
-      merge_attrs: { 'class' => ' ' },
-      pretty: false,
-      sort_attrs: true
-    )
+  class Engine
+    attr_reader :options
 
-    use LegacyParser
-    use Filters::Comment
-    use Filters::Embedded
-    use Filters::Interpolation
-    use Filters::Unposition
-    use Filters::DoInserter
-    use Filters::EndInserter
-    use Filters::Control
-    use Filters::Output
-    use Filters::Text
-    use Filters::Splat
-    html :AttributeSorter
-    html :AttributeMerger
-    use Filters::Attribute
-    use(:AttributeRemover) { ::Temple::HTML::AttributeRemover.new(remove_empty_attrs: options[:merge_attrs].keys) }
-    html :Pretty
-    use Filters::Amble
-    filter :Escapable
-    filter :ControlFlow
-    filter :MultiFlattener
-    filter :StaticMerger
-    use(:Generator) { options[:generator] }
+    def initialize(options = {})
+      @options = options
+    end
+
+    def call(source)
+      Compiler.new(options, generator_class:).call(source)
+    rescue TemplateError => e
+      raise unless e.diagnostic.error_class
+
+      raise syntax_error(e, source.lines[e.line_number - 1].to_s)
+    end
+
+    private
+
+    def syntax_error(error, line)
+      error.diagnostic.error_class.new(
+        column: error.diagnostic.error_class == Errors::UnexpectedEosError ? line.length + 1 : error.column,
+        file_path: options[:filename] || options[:file] || '(slim)',
+        line:,
+        line_number: error.line_number
+      )
+    end
+
+    def generator_class
+      Generator
+    end
   end
 end

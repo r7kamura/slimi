@@ -45,7 +45,10 @@ module Slimi
       # @return [Hash{Symbol => Object}]
       def engine_default_options
         {
-          generator: ::Temple::Generators::RailsOutputBuffer,
+          buffer: '@output_buffer',
+          disable_capture: true,
+          file: @template.identifier,
+          rails: true,
           streaming: true,
           use_html_safe: true
         }

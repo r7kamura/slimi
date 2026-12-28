@@ -4,4 +4,8 @@
 $LOAD_PATH.unshift(File.expand_path('../lib', __dir__))
 require 'slimi'
 
-Slimi::Cli.start
+begin
+  Slimi::Cli.start
+rescue Slimi::Errors::SlimSyntaxError => e
+  abort e.message
+end
