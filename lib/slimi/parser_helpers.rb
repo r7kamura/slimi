@@ -60,7 +60,7 @@ module Slimi
     def interpolation(limit)
       start = @scanner.pos
       @scanner.skip('#{')
-      last = @ruby.interpolation
+      last = @ruby.interpolation(limit)
       return unless last && last <= limit
 
       raw = @source.text.byteslice(start + 2, 1) == '{' && @source.text.byteslice(last - 2, 1) == '}'

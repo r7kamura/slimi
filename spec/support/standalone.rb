@@ -4,6 +4,9 @@ require 'slimi'
 require 'slimi/translator'
 
 abort unless Slimi.parse('p Hello').success?
+abort unless Slimi.parse('p #{user.name}').success?
+abort if defined?(Prism)
+abort unless eval(Slimi.compile('p #{/}/.source}')) == '<p>}</p>'
 abort unless eval(Slimi.compile("ruby:\n  name = '<'\np.a.b = name")) == '<p class="a b">&lt;</p>'
 abort unless eval(Slimi.compile('p <&', smart_text: true)) == '<p>&lt;&amp;</p>'
 abort unless eval(Slimi.compile('p <&')) == '<p><&</p>'

@@ -2,6 +2,8 @@
 
 module Slimi
   class RubyScanner
+    INTERPOLATION_PREFIX = '"#{'
+
     def initialize(scanner, delimiters)
       @scanner = scanner
       @delimiters = delimiters
@@ -34,25 +36,36 @@ module Slimi
       stack.empty?
     end
 
-    def interpolation
-      return @scanner.pos if @scanner.skip(%r{[^{}'"%\\/\r\n#]*\}})
+    def interpolation(limit)
+      return @scanner.pos if @scanner.skip(%r{[^{}'"`%\\/\r\n#]*\}})
 
-      depth = 1
-      until @scanner.eos?
-        case character = @scanner.getch
-        when '{'
-          depth += 1
-        when '}'
+      require 'prism'
+      start = @scanner.pos
+      length = 64
+      loop do
+        fragment = @scanner.string.byteslice(start, [length, limit - start].min)
+        closing = interpolation_closing(fragment)
+        return @scanner.pos = start + closing.end_offset - INTERPOLATION_PREFIX.bytesize if closing
+        return if start + length >= limit
+
+        length *= 2
+      end
+    end
+
+    private
+
+    def interpolation_closing(fragment)
+      depth = 0
+      ::Prism.lex(INTERPOLATION_PREFIX + fragment).value.each do |token,|
+        case token.type
+        when :EMBEXPR_BEGIN then depth += 1
+        when :EMBEXPR_END
           depth -= 1
-          return @scanner.pos if depth.zero?
-        when '"', "'", '`'
-          return unless quoted?(character)
+          return token.location if depth.zero?
         end
       end
       nil
     end
-
-    private
 
     def quoted?(quote)
       until @scanner.eos?
