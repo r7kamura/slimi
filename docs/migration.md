@@ -52,4 +52,4 @@ end
 
 1. Update scripts that read `slimi parse`. It pretty-prints Ruby objects and the output can change. Use the Ruby API for structured input to other tools.
 2. Check the dependency constraints of lint plugins before updating the lockfile. Compare extracted Ruby ranges on templates with interpolation and multibyte text.
-3. Pass a symbol such as `format: :xml`. String formats raise `ArgumentError`. Keep `Slimi::Engine.new(options).call(source)` for Ruby generation. Compare rendered HTML for your own templates, including escaping and whitespace. See the [Tilt and Rails examples](../README.md#tilt) and [known differences from Slim](slim_specification.md#known-differences).
+3. Pass a symbol such as `format: :xml`. String formats raise `ArgumentError`. Keep `Slimi::Engine.new(options).call(source)` for Ruby generation. Compare rendered HTML for your own templates, including escaping and whitespace. See the [Tilt and Rails examples](slim_guide.md#tilt) and [known differences from Slim](slim_specification.md#known-differences).
