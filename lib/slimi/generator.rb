@@ -9,11 +9,11 @@ module Slimi
         @attributes = {}
       end
 
-      def add(name, value)
-        if name == 'data' && value.is_a?(::Hash)
-          expand(name, value)
+      def add(name, value, escape:)
+        if %w[aria data].include?(name) && value.is_a?(::Hash)
+          expand(name, value, escape)
         else
-          store(name, value)
+          store(name, value, escape)
         end
       end
 
@@ -23,16 +23,16 @@ module Slimi
 
       private
 
-      def expand(name, value)
+      def expand(name, value, escape)
         if value.is_a?(::Hash)
-          value.each { |key, child| expand("#{name}-#{key}", child) }
+          value.each { |key, child| expand("#{name}-#{key}", child, escape) }
         else
-          store(name, value.equal?(true) ? true : value.to_s)
+          store(name, value.equal?(true) ? true : value.to_s, escape)
         end
       end
 
-      def store(name, value)
-        rendered = Generator.attribute(name, value)
+      def store(name, value, escape)
+        rendered = Generator.attribute(name, value, escape:)
         return if rendered.empty?
 
         raise Errors::InvalidAttributeNameError, "Invalid attribute name '#{name}' was rendered" if %r{[\s\0"'>/=]}.match?(name)
@@ -42,7 +42,7 @@ module Slimi
       end
     end
 
-    def self.attribute(name, value)
+    def self.attribute(name, value, escape: true)
       if name == 'class'
         value = value.to_s
         return '' if value.empty?
@@ -51,7 +51,7 @@ module Slimi
 
         value = '' if value.equal?(true)
       end
-      %( #{name}="#{::CGI.escapeHTML(value.to_s)}")
+      %( #{name}="#{escape ? ::CGI.escapeHTML(value.to_s) : value}")
     end
 
     def self.class_names(values)
@@ -92,8 +92,16 @@ module Slimi
       private
 
       def merge_class(escape, value)
-        value = value.is_a?(::Array) ? value.join(' ') : value.to_s
+        value = value.is_a?(::Array) ? splat_class_names(value) : value.to_s
         store('class', escape_html(escape, value)) unless value.empty?
+      end
+
+      def splat_class_names(values)
+        names = values.flatten.map(&:to_s)
+        first = names.index { |name| !name.empty? }
+        return '' unless first
+
+        names[first..(names.rindex { |name| !name.empty? })].join(' ')
       end
 
       def hyphen(name, escape, value)
@@ -209,26 +217,34 @@ module Slimi
       @collecting_attributes = false
     end
 
-    def literal_attribute(name, value)
-      return dynamic_attribute(name, value.dump) if @collecting_attributes
+    def literal_attribute(name, value, escape: true)
+      return dynamic_attribute(name, value.dump, escape:) if @collecting_attributes
 
-      text(Generator.attribute(name, value))
+      text(Generator.attribute(name, value, escape:))
     end
 
-    def class_expression(expression)
-      "::Slimi::Generator.class_names([#{expression}\n])"
+    def string_expression(expression, escape)
+      value = "(#{expression}\n).to_s"
+      escape ? "::CGI.escapeHTML(#{value})" : value
+    end
+
+    def class_expression(expression, escape)
+      string_expression("::Slimi::Generator.class_names([#{expression}\n])", escape)
     end
 
     def class_attribute(expressions)
-      return dynamic_attribute('class', expressions.first) if expressions.one?
-
-      dynamic_attribute('class', "[#{expressions.join(', ')}].reject(&:empty?).join(' ')")
+      dynamic_attribute('class', "[#{expressions.join(', ')}].reject(&:empty?).join(' ')", escape: false)
     end
 
-    def dynamic_attribute(name, expression)
-      return ruby("#{@attributes_name}.add(#{name.dump}, (#{expression}\n))") if @collecting_attributes
+    def dynamic_attribute(name, expression, escape: true)
+      arguments = "#{name.dump}, (#{expression}\n), escape: #{escape}"
+      return ruby("#{@attributes_name}.add(#{arguments})") if @collecting_attributes
 
-      append("::Slimi::Generator.attribute(#{name.dump}, (#{expression}\n))")
+      append("::Slimi::Generator.attribute(#{arguments})")
+    end
+
+    def splat_interpolated_attribute(name, expression)
+      ruby("#{@attributes_name}.static(#{name.dump}, #{expression})")
     end
 
     def collect_splat_attributes(sort_attrs:)

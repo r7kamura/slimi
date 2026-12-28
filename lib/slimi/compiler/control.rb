@@ -111,9 +111,6 @@ module Slimi
       end
 
       def visit_output(node)
-        whitespace = node.whitespace_control_location&.slice
-        unsupported(node, 'whitespace control') if whitespace && whitespace != '>'
-
         expression = output_expression(node)
         if node.escape?
           @generator.escaped(expression)
@@ -121,7 +118,6 @@ module Slimi
           @generator.raw(expression)
         end
         yield if block_given?
-        @generator.text(' ') if whitespace
       end
 
       def output_expression(node)

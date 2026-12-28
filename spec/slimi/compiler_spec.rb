@@ -8,6 +8,25 @@ RSpec.describe Slimi::Compiler do
     [
       '',
       'p',
+      '*{a: 1, b: 2}',
+      '*{tag: :strong, class: :a} class="b#{name}" title=="&#{name}"=<> name',
+      'p.a class=="&#{name}" class=name title="#{{name}}"',
+      'p.a class==name aria={hidden: false} title="A&#{name}"',
+      'p data=={label: name} title==name',
+      'p title="A&#{name}#{{name}}" *{id: 1}',
+      'a<> href=name =<> name',
+      "|<> first\n    second",
+      "|\r\n  first\r\n    second",
+      '| <b> #{name} #{{name}}',
+      "| first\n    \#{name}\n  last",
+      'p title==name',
+      'p title="#{name}"',
+      'p>',
+      '=< name',
+      '==<> name',
+      'p=>> name',
+      'p #{{name}}',
+      "p hi\n  there",
       'br',
       '#main.note Hi',
       '.first.second',
@@ -48,7 +67,7 @@ RSpec.describe Slimi::Compiler do
       "- if false\n  = raise\np after",
       "div\n  - if true\n    - if false\n      p no\n    - else\n      p yes\n  p after"
     ].each do |source|
-      it "matches Slim and the legacy engine for #{source.inspect}" do
+      it "matches Slim with Engine and Compiler for #{source.inspect}" do
         name = %q(<A & B>"')
         expected = Slim::Template.new { source }.render(self, name:)
         expect(eval(Slimi::Engine.new.call(source), binding)).to eq(expected)
@@ -111,15 +130,7 @@ RSpec.describe Slimi::Compiler do
     end
 
     {
-      'p title==name' => 'unescaped attribute',
-      'p title="#{name}"' => 'attribute interpolation',
-      'p>' => 'whitespace control',
-      '=< name' => 'whitespace control',
-      '==<> name' => 'whitespace control',
-      'p=>> name' => 'whitespace control',
-      'p #{{name}}' => 'unescaped output',
       "- else\n  p orphan" => 'control statement',
-      "p hi\n  there" => 'multiline text',
       'doctype html' => 'DoctypeNode',
       "javascript:\n  alert(1)" => 'EmbeddedNode'
     }.each do |source, feature|

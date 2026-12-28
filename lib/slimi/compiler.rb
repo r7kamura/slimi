@@ -59,10 +59,9 @@ module Slimi
       when DoctypeNode, EmbeddedNode, HtmlCommentNode then visit_markup(node)
       when TagNode then visit_tag(node)
       when InterpolatedTextNode, TextNode then visit_text(node)
-      when OutputNode then visit_output(node)
+      when OutputNode then with_spaces(node.whitespace_control_location&.slice.to_s) { visit_output(node) }
       when InterpolationNode
-        unsupported(node, 'unescaped output') unless node.escape?
-        @generator.escaped(node.ruby_source)
+        node.escape? ? @generator.escaped(node.ruby_source) : @generator.raw(node.ruby_source)
       else unsupported(node, node.class.name)
       end
     end
