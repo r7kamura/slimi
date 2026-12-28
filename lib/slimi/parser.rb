@@ -40,7 +40,7 @@ module Slimi
       raise ::ArgumentError, 'empty marker' if splat_prefix.empty? || @shortcuts.key?('') || @delimiters.key?('')
 
       @splat = splat_prefix == '*' ? SPLAT : /#{::Regexp.escape(splat_prefix)}(?=\S)/
-      @marker = @shortcuts.equal?(SHORTCUTS) ? /[.#]/ : ::Regexp.union(@shortcuts.keys.sort_by { |key| -key.size })
+      @marker = shortcut_pattern
     end
 
     def parse_text
@@ -62,6 +62,13 @@ module Slimi
     end
 
     private
+
+    def shortcut_pattern
+      return /[.#]/ if @shortcuts.equal?(SHORTCUTS)
+      return /[.#]/ if @shortcuts.size == 2 && @shortcuts.key?('#') && @shortcuts.key?('.')
+
+      ::Regexp.union(@shortcuts.keys.sort_by { |key| -key.size })
+    end
 
     def location(start, finish = @scanner.pos)
       Location.new(@source, start, finish)

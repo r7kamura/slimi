@@ -188,6 +188,11 @@ RSpec.describe Slimi, '.parse' do
     expect(nodes.map { |node| [node.ruby_source, node.content_location.start_byte_offset] }).to eq([['kind', 19], ['name', source.index('name')]])
   end
 
+  it 'matches the longest of two custom shortcut markers' do
+    tag = parse('@@news', shortcut: { '@' => { attr: :class }, '@@' => { attr: :id } }).body.first
+    expect(tag.attributes.map(&:name)).to eq(['id'])
+  end
+
   it 'respects custom markers and attribute delimiters' do
     tag = parse('@news!hidden!', shortcut: { '@' => { tag: 'aside', attr: :id } }, attr_list_delims: { '!' => '!' }).body.first
     expect(tag.name).to eq('aside')
