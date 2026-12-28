@@ -65,7 +65,7 @@ module Slimi
       if attributes.one? && (!separator || attributes.first.value.instance_of?(StringNode))
         visit_attribute_value(name, attributes.first)
       elsif attributes.all?(ShorthandAttributeNode) && separator
-        @generator.literal_attribute(name, attributes.map(&:value).join(separator))
+        @generator.literal_attribute(name, Generator.merged_value(attributes.map(&:value), separator))
       else
         merge_attributes(name, attributes, separator)
       end

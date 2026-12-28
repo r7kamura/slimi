@@ -21,7 +21,8 @@ module Slimi
       @options ||= { attr_list_delims: DELIMITERS, shortcut: SHORTCUTS.transform_values(&:dup), tabsize: 4 }
     end
 
-    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', smart_text: false, implicit_text: true, filename: nil, file: nil)
+    def initialize(text, attr_list_delims: DELIMITERS, code_attr_delims: DELIMITERS, default_tag: 'div', shortcut: SHORTCUTS, splat_prefix: '*', smart_text: false, implicit_text: true, filename: nil, file: nil, tabsize: 4)
+      @tabsize = tabsize
       @smart_text = smart_text
       @implicit_text = smart_text && implicit_text
       @source = Source.new(text)
@@ -55,7 +56,7 @@ module Slimi
       return ParseResult.new(errors: [error]) if error
 
       catch(:syntax_error) do
-        @scanner.start
+        @scanner.start(@tabsize)
         body = trees(-1)
         ParseResult.new(document: Document.new(@source.location, body), errors: [])
       end
@@ -246,7 +247,8 @@ module Slimi
     def each_shortcut_attribute(definition, start, &)
       attribute = definition[:attr]
       if attribute
-        value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)+}) || error('Expected shorthand value', start)
+        value = @scanner.scan(%r{(?:\p{Word}|-|/\d+|:[\w-]+)*})
+        error('Illegal shortcut', start) if value.empty? && @scanner.match?(@marker)
         if attribute.is_a?(::Proc)
           attribute.call(value).each(&)
         else
