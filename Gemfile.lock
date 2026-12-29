@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    slimi (0.11.0)
+    slimi (1.0.0)
 
 GEM
   remote: https://rubygems.org/
