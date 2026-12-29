@@ -183,18 +183,21 @@ module Slimi
       text = verbatim_text(node, marker, expressions)
       text = normalize_content(text, inline:).gsub('\#{', '#{')
       text = yield text if block_given?
-      verbatim_fragments(text, marker, expressions.size).each_slice(2) do |fragment, index|
+      verbatim_fragments(text, marker, expressions.size, markdown:).each_slice(2) do |fragment, index|
         @generator.content(fragment) if block_given? || !fragment.empty?
         emit_verbatim_interpolation(expressions.fetch(index.to_i - 1)) if index
       end
     end
 
-    def verbatim_fragments(text, marker, count)
+    def verbatim_fragments(text, marker, count, markdown:)
       return [text] if count.zero?
 
-      fragments = text.split(/#{marker}(\d+)%/)
+      pattern = markdown ? /#{marker}([^%]*)%/ : /#{marker}(\d+)%/
+      fragments = text.split(pattern)
       numbers = fragments.each_slice(2).filter_map { |_, number| number }
-      return fragments if numbers == (1..count).map(&:to_s)
+      expected = (1..count).map(&:to_s)
+      return fragments if numbers == expected
+      return fragments if markdown && numbers.tally == expected.tally
 
       raise Errors::CompileError, 'Embedded converter did not preserve interpolation markers'
     end

@@ -199,7 +199,29 @@ RSpec.describe 'Slim' do
     expect(renderer).to have_received(:render).once
   end
 
-  [%w[1 1], %w[1 3], %w[2 1], %w[1], []].each do |numbers|
+  it 'renders both interpolations in a Markdown link' do
+    source = 'markdown: [#{1}](#{"#2"})'
+    expect(slimi_template.new { source }.render).to eq(<<~HTML)
+      <p><a href="#2">1</a></p>
+    HTML
+  end
+
+  it 'evaluates each Markdown link URL before its label exactly once' do
+    source = 'markdown: [#{record.call("label")}](#{record.call("url")}) [#{{items.shift}}](#{{items.shift}})'
+    calls = []
+    items = %w[a&b <first> c&d <second> extra]
+    record = lambda do |name|
+      calls << name
+      items.shift
+    end
+    expect(slimi_template.new { source }.render(Object.new, items:, record:)).to eq(<<~HTML)
+      <p><a href="a&amp;b">&lt;first&gt;</a> <a href="c&d"><second></a></p>
+    HTML
+    expect(calls).to eq(%w[url label])
+    expect(items).to eq(%w[extra])
+  end
+
+  [%w[1 1], %w[1 3], %w[2 2], %w[0 1], %w[01 2], %w[1 x], %w[2 x 1], %w[1], []].each do |numbers|
     it "rejects converted interpolation numbers #{numbers.inspect} before rendering" do
       renderer = instance_double(Slimi::EmbeddedRenderer)
       allow(Slimi::EmbeddedRenderer).to receive(:new).and_return(renderer)
