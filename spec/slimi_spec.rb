@@ -21,7 +21,6 @@ RSpec.describe Slimi do
       README.md
       VERSION
       docs/performance.md
-      docs/public_api.md
       docs/slim_guide.md
       docs/slim_specification.md
     ] + Dir['lib/**/*.rb'])

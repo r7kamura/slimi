@@ -1163,8 +1163,6 @@ Output
 user.name
 ```
 
-See the [public API](public_api.md#reading-the-syntax-tree) for traversal order, filters and offset units.
-
 Use `Slimi::RubyNode` to collect Ruby expressions, including those in attributes and interpolations. Read the original text from `content_location`. The parser may join lines or remove indentation in `ruby_source`.
 
 ```ruby

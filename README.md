@@ -12,7 +12,7 @@ gem 'slimi', '~> 1.0'
 
 ## Usage
 
-Load Slimi after `Rails::Railtie` to register the `.slim` view handler. See [Upgrading from 0.11](docs/public_api.md#upgrading-from-011) if you use the old parser or engine.
+Load Slimi after `Rails::Railtie` to register the `.slim` view handler.
 
 ```slim
 / app/views/posts/show.html.slim
@@ -22,7 +22,6 @@ article
 ```
 
 See the [Slim guide](docs/slim_guide.md) for syntax and examples.
-See the [1.x public API](docs/public_api.md) for compatibility guarantees.
 
 ## Syntax tree
 
