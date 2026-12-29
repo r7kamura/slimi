@@ -4,10 +4,10 @@ Slimi is a [Slim](https://github.com/slim-template/slim) parser and compiler for
 
 ## Installation
 
-Slimi 1.x requires Ruby 3.3 or later. Add Slimi to your Gemfile:
+Add Slimi to your Gemfile:
 
 ```ruby
-gem 'slimi', '~> 1.0'
+gem 'slimi'
 ```
 
 ## Usage
