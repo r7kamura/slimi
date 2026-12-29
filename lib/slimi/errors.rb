@@ -6,20 +6,18 @@ module Slimi
     end
 
     class SlimSyntaxError < BaseError
-      # @return [Integer]
-      attr_reader :column
-
-      # @return [Integer]
-      attr_reader :line_number
+      attr_reader :column, :error, :file, :line, :line_number
+      alias lineno line_number
 
       # @param [Integer] column
       # @param [String] file_path
       # @param [String] line
       # @param [Integer] line_number
-      def initialize(column:, file_path:, line:, line_number:)
+      def initialize(column:, file_path:, line:, line_number:, error: nil)
         super()
         @column = column
-        @file_path = file_path
+        @error = error || error_type
+        @file = file_path
         @line = line
         @line_number = line_number
       end
@@ -28,9 +26,9 @@ module Slimi
       # @return [String]
       def to_s
         <<~TEXT
-          #{error_type} at #{@file_path}:#{@line_number}:#{@column}
+          #{error} at #{@file}:#{@line_number}:#{@column}
           #{@line.rstrip}
-          #{' ' * (@column - 1)}^
+          #{' ' * @column}^
         TEXT
       end
 
@@ -48,9 +46,6 @@ module Slimi
     class InvalidEmptyAttributeError < SlimSyntaxError
     end
 
-    class LineEndingNotFoundError < SlimSyntaxError
-    end
-
     class MalformedIndentationError < SlimSyntaxError
     end
 
@@ -60,22 +55,23 @@ module Slimi
     class UnexpectedEosError < SlimSyntaxError
     end
 
-    class UnexpectedIndentationError < SlimSyntaxError
-    end
-
-    class UnexpectedTextAfterClosedTagError < SlimSyntaxError
-    end
-
     class UnknownLineIndicatorError < SlimSyntaxError
+    end
+
+    class CompileError < BaseError
     end
 
     class RenderError < BaseError
     end
 
-    class InvalidAttributeNameError < RenderError
-    end
-
     class MultipleAttributesError < RenderError
     end
+  end
+
+  class InvalidAttributeNameError < Errors::RenderError
+  end
+
+  module Errors
+    InvalidAttributeNameError = Slimi::InvalidAttributeNameError
   end
 end

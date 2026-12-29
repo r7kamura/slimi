@@ -14,6 +14,11 @@ Lint/InterpolationCheck:
 Metrics:
   Enabled: false
 
+Naming/PredicateMethod:
+  AllowedMethods:
+    - call
+    - finish_line
+
 RSpec/AnyInstance:
   Enabled: false
 

@@ -1,13 +1,24 @@
 # frozen_string_literal: true
 
+require 'slimi'
+
 module Slimi
   # Render Slim template in response to requests from Rails.
   class RailsTemplateHandler
+    def initialize(**options)
+      @options = options
+    end
+
+    def supports_streaming?
+      true
+    end
+
     # @param [ActionView::Template] template
     # @param [String, nil] source
     # @return [String]
     def call(template, source = nil)
       Renderer.new(
+        options: @options,
         source:,
         template:
       ).call
@@ -15,44 +26,46 @@ module Slimi
 
     # Render HTML from given source and options.
     class Renderer
+      include TemplateCompilation
+
       # @param [String] source
       # @param [ActionView::Template] template
       def initialize(
+        options:,
         source:,
         template:
       )
+        @options = options
         @source = source
         @template = template
       end
 
       # @return [String]
       def call
-        engine.call(source)
+        compile_template(source, **compiler_options)
       end
 
       private
 
-      # @return [Slimi::Engine]
-      def engine
-        Engine.new(engine_options)
+      # @return [Hash{Symbol => Object}]
+      def compiler_options
+        @options.merge(default_options, amble_options)
       end
 
       # @return [Hash{Symbol => Object}]
-      def engine_options
-        engine_default_options.merge(engine_amble_options)
-      end
-
-      # @return [Hash{Symbol => Object}]
-      def engine_default_options
+      def default_options
         {
-          generator: ::Temple::Generators::RailsOutputBuffer,
+          buffer: '@output_buffer',
+          disable_capture: true,
+          file: @template.identifier,
+          rails: true,
           streaming: true,
           use_html_safe: true
         }
       end
 
       # @return [Hash{Symbol => Object}]
-      def engine_amble_options
+      def amble_options
         if with_annotate_rendered_view_with_filenames?
           {
             postamble: "<!-- END #{@template.short_identifier} -->\n",

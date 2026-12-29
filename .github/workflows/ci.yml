@@ -23,6 +23,7 @@ jobs:
       with:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
+    - run: ruby --disable-gems -Ilib spec/support/standalone.rb
     - run: bundle exec rake spec
 
   rubocop:

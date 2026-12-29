@@ -1,0 +1,11 @@
+- url = '/posts?a=1&b=2'
+- title = %q(A & <B> "C" 'D')
+- posts = ['One', 'Two & three', '<Four>']
+main
+  nav
+    a href=url Home
+  h1= title
+  - posts.each_with_index do |post, index|
+    article.card data-index=index
+      h2= post
+      p Post #{index + 1}

@@ -1,101 +1,68 @@
 # Slimi
 
-[Slim](https://github.com/slim-template/slim) template parser that keeps the positions of embedded Ruby code.
-
-It is used by [rubocop-slim](https://github.com/r7kamura/rubocop-slim) to run RuboCop on Slim templates. It can also render templates in the same way as Slim.
+Slimi is a [Slim](https://github.com/slim-template/slim) parser and compiler for Ruby.
 
 ## Installation
 
-Install the gem and add to the application's Gemfile by executing:
+Slimi 1.x requires Ruby 3.3 or later. Add Slimi to your Gemfile:
 
-```
-bundle add slimi
-```
-
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```
-gem install slimi
+```ruby
+gem 'slimi', '~> 1.0'
 ```
 
 ## Usage
 
-### Parser
+Load Slimi after `Rails::Railtie` to register the `.slim` view handler. See [Upgrading from 0.11](docs/public_api.md#upgrading-from-011) if you use the old parser or engine.
 
-`Slimi::Parser` converts a Slim template into a [Temple](https://github.com/judofyr/temple) expression.
-
-```ruby
-require 'slimi'
-
-source = "p = user.name\n"
-pp Slimi::Parser.new.call(source)
+```slim
+/ app/views/posts/show.html.slim
+article
+  h1 = @post.title
+  p = @post.body
 ```
 
-```ruby
-[:multi,
- [:html,
-  :tag,
-  "p",
-  [:html, :attrs],
-  [:slimi,
-   :position,
-   4,
-   13,
-   [:slimi, :output, true, "user.name", [:multi, [:newline]]]]]]
+See the [Slim guide](docs/slim_guide.md) for syntax and examples.
+See the [1.x public API](docs/public_api.md) for compatibility guarantees.
+
+## Syntax tree
+
+This simplified tree covers the example above starting at `article`.
+
+```text
+@ Document (0...44)
+└── body
+    └── @ TagNode (0...7)
+        ├── name: "article"
+        └── body
+            ├── @ TagNode (10...12)
+            │   ├── name: "h1"
+            │   └── body
+            │       └── @ OutputNode (13...26)
+            │           └── "@post.title"
+            └── @ TagNode (29...30)
+                ├── name: "p"
+                └── body
+                    └── @ OutputNode (31...43)
+                        └── "@post.body"
 ```
 
-`[:slimi, :position, 4, 13, ...]` means that the Ruby code is at `source[4...13]`.
+Slimi tracks the source location of each node. Tools can use these locations to inspect and autocorrect Ruby code in Slim templates.
 
-### Syntax errors
+## Performance
 
-Syntax errors have the line number and the column.
+We compared Slimi 1.0.0 with Slim 5.2.2 using a typical Slim template on Ruby 4.0.10 with YJIT enabled.
 
-```ruby
-begin
-  Slimi::Parser.new(file: 'example.slim').call(<<~SLIM)
-    div
-        p a
-      p b
-  SLIM
-rescue Slimi::Errors::SlimSyntaxError => e
-  e.line_number # => 3
-  e.column # => 3
-  puts e.message
-end
+```text
+Throughput (higher is faster)
+
+Parse    Slim   ██                             1.00×
+         Slimi  ███████████                    4.60×
+
+Compile  Slim   ██                             1.00×
+         Slimi  ████████████████████████████  11.94×
+
+Render   Slim   ██                             1.00×
+         Slimi  ████                           1.47×
 ```
 
-```
-MalformedIndentationError at example.slim:3:3
-  p b
-  ^
-```
-
-### CLI
-
-The `slimi` command reads a Slim template from STDIN and converts it.
-
-```console
-$ echo 'p = 1 + 1' | slimi render
-<p>2</p>
-```
-
-| Command         | Output            |
-| --------------- | ----------------- |
-| `slimi compile` | Ruby              |
-| `slimi erb`     | ERB               |
-| `slimi parse`   | Temple expression |
-| `slimi render`  | HTML              |
-
-### Rails
-
-Just add `slimi` to your Gemfile, and `app/views/**/*.slim` are rendered by Slimi. `config.action_view.annotate_rendered_view_with_filenames` is also supported.
-
-## Differences from Slim
-
-The following features of Slim are not supported:
-
-- Dynamic tags (e.g. `*{ tag: 'a' }`)
-- Include partials
-- Translator/I18n
-- Logic-less mode
-- Smart text mode
+Compilation includes parsing. Rendering uses precompiled templates. See [detailed benchmark results](docs/performance.md).

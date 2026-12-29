@@ -1,0 +1,7 @@
+- posts = ['One', 'Two & three', '<Four>']
+- if posts.any?
+  ul
+    - posts.each do |post|
+      li= post
+- else
+  p Empty

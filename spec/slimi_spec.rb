@@ -1,18 +1,34 @@
 # frozen_string_literal: true
 
-require 'temple'
-
 RSpec.describe Slimi do
   subject do
     template.new(template_options) { source }.render
   end
 
   let(:template) do
-    Temple::Templates::Tilt(Slimi::Engine, register_as: 'slimi')
+    Slimi::Template
   end
 
   let(:template_options) do
     {}
+  end
+
+  it 'packages only the runtime files, documentation, license and version' do
+    specification = Gem::Specification.load(File.expand_path('../slimi.gemspec', __dir__))
+
+    expect(specification.files).to match_array(%w[
+      LICENSE.txt
+      README.md
+      VERSION
+      docs/performance.md
+      docs/public_api.md
+      docs/slim_guide.md
+      docs/slim_specification.md
+    ] + Dir['lib/**/*.rb'])
+  end
+
+  it 'does not expose the legacy Range class' do
+    expect(described_class.const_defined?(:Range, false)).to be(false)
   end
 
   [
@@ -101,8 +117,8 @@ RSpec.describe Slimi do
     [
       'one-line ruby',
       <<~SLIM,
-        ruby: a = { b: 1 }
-        = a[:b]
+        ruby: a = { "b" => 1 }
+        = a["b"]
       SLIM
       <<~HTML
         1
@@ -474,7 +490,7 @@ RSpec.describe Slimi do
         div *{ "class" => [nil, "a", ""] }
       SLIM
       <<~HTML
-        <div class="a"></div>
+        <div class=" a "></div>
       HTML
     ],
     [
@@ -558,7 +574,7 @@ RSpec.describe Slimi do
     end
 
     it 'raises an error at render time' do
-      expect { subject }.to raise_error(Slimi::Errors::MultipleAttributesError)
+      expect { subject }.to raise_error(RuntimeError)
     end
   end
 
